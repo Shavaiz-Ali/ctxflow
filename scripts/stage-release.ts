@@ -196,7 +196,7 @@ if (includeNative) {
     JSON.stringify(build, null, 2) + "\n",
   );
 }
-for (const name of ["README.md", "LICENSE"])
+for (const name of ["README.md", "LICENSE", "CHANGELOG.md"])
   copyFileSync(join(workspace, name), join(output, name));
 const sorted = (values: Record<string, string>) =>
   Object.fromEntries(
@@ -212,6 +212,7 @@ writeFileSync(
       description:
         "Local, Git-aware context continuity for Claude Code and Codex",
       license: "Apache-2.0",
+      contributors: ["CtxFlow contributors"],
       repository: {
         type: "git",
         url: "git+https://github.com/Shavaiz-Ali/ctxflow.git",
