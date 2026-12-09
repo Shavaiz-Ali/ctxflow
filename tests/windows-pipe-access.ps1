@@ -5,11 +5,91 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# This runs only on an explicitly enabled disposable Windows test host.
-# Use a temporary standard account so the probe has a genuinely different SID.
+# Use a Windows logon token from a temporary standard account. The live
+# pipe is opened on the impersonating thread, under the account's own SID.
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
+
+public static class CtxFlowPipeProbe
+{
+    private const int InteractiveLogon = 2;
+    private const int DefaultLogonProvider = 0;
+    private const uint ReadWriteAccess = 0xC0000000;
+    private const uint OpenExisting = 3;
+    private const int AccessDenied = 5;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool LogonUser(
+        string user, string domain, IntPtr password, int logonType,
+        int provider, out SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool ImpersonateLoggedOnUser(SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool RevertToSelf();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFile(
+        string name, uint access, uint share, IntPtr attributes,
+        uint disposition, uint flags, IntPtr template);
+
+    public static void ExpectDenied(
+        string name, SecureString password, string accountSid, string pipe)
+    {
+        string ownerSid;
+        using (var owner = WindowsIdentity.GetCurrent())
+            ownerSid = owner.User.Value;
+
+        SafeAccessTokenHandle token;
+        var secret = Marshal.SecureStringToGlobalAllocUnicode(password);
+        try
+        {
+            if (!LogonUser(name, ".", secret, InteractiveLogon, DefaultLogonProvider, out token))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+        finally
+        {
+            Marshal.ZeroFreeGlobalAllocUnicode(secret);
+        }
+
+        using (token)
+        {
+            if (!ImpersonateLoggedOnUser(token))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            try
+            {
+                using (var caller = WindowsIdentity.GetCurrent())
+                    if (caller.User.Value != accountSid || caller.User.Value == ownerSid)
+                        throw new InvalidOperationException("The IPC probe did not switch to the test account.");
+
+                using (var handle = CreateFile(
+                    pipe, ReadWriteAccess, 0, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero))
+                {
+                    int result = Marshal.GetLastWin32Error();
+                    if (!handle.IsInvalid)
+                        throw new InvalidOperationException("The distinct Windows account could open the named pipe.");
+                    if (result != AccessDenied)
+                        throw new Win32Exception(result, "The pipe did not reject the second account with access denied.");
+                }
+            }
+            finally
+            {
+                if (!RevertToSelf())
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+        }
+    }
+}
+'@
+
 $name = 'ctxflow-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
 $password = ConvertTo-SecureString ('aA1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
-$owner = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $created = $false
 try {
     $account = New-LocalUser -Name $name -Password $password -Description 'Temporary CtxFlow IPC test'
@@ -18,33 +98,8 @@ try {
     if (-not (Get-LocalGroupMember -Group $users | Where-Object SID -EQ $account.SID)) {
         Add-LocalGroupMember -Group $users -Member $account
     }
-    $credential = [pscredential]::new("$env:COMPUTERNAME\$name", $password)
-    $pipeName = $Pipe.Substring('\\.\pipe\'.Length)
-    $probe = @"
-if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -eq '$owner') { exit 11 }
-`$pipe = [IO.Pipes.NamedPipeClientStream]::new('.', '$pipeName', [IO.Pipes.PipeDirection]::InOut)
-try {
-    `$pipe.Connect(3500)
-    exit 12
-} catch {
-    `$errorValue = `$_.Exception
-    while (`$errorValue.InnerException) { `$errorValue = `$errorValue.InnerException }
-    if (`$errorValue -is [UnauthorizedAccessException] -or `$errorValue.HResult -eq -2147024891) { exit 0 }
-    exit 13
-} finally {
-    `$pipe.Dispose()
-}
-"@
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probe))
-    $powershell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    $result = Start-Process -FilePath $powershell -Credential $credential -WorkingDirectory $env:WINDIR -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded
-    if (-not $result.WaitForExit(10000)) {
-        $result.Kill()
-        throw 'The distinct-account named pipe probe timed out.'
-    }
-    if ($result.ExitCode -ne 0) {
-        throw "The second Windows account did not get access denied (probe exit $($result.ExitCode))."
-    }
+    [CtxFlowPipeProbe]::ExpectDenied($name, $password, $account.SID.Value, $Pipe)
 } finally {
     if ($created) { Remove-LocalUser -Name $name }
+    $password.Dispose()
 }

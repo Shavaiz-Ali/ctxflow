@@ -30,7 +30,7 @@ The workflow uses supported standard GitHub runner labels. Availability depends 
 | Database compatibility and runtime switching        | Migration and installed CLI tests           | Native health against TypeScript schema and the packed Node → Rust → Node test |
 | Local transport security                            | Private Unix files and Windows HMAC         | Unix owner and permission checks, Linux distinct UID, Windows distinct SID     |
 
-The native coverage column describes gates that require execution on the listed targets. The local Windows checkout lacks the MSVC linker and Git metadata, so neither native IPC nor a hosted run was verified here. Node remains the default.
+The native coverage column describes gates that require execution on the listed targets. During Phase 5.1, the Windows checkout lacked the MSVC linker and was available as a source snapshot.
 
 The local Node-only candidate passed a clean Windows global npm install. Replacing the Phase 5 tarball with the Phase 5.1 tarball in the same prefix preserved an existing SQLite decision. Claude Code 2.1.337 and Codex 0.174.0-alpha.17 also passed a repeat of the bidirectional continuity check using local model-response fixtures. [Real-provider verification method](phase-5-verification.md)
 
@@ -57,6 +57,8 @@ pnpm lint
 ```
 
 Set `CTXFLOW_REQUIRE_NATIVE=1` in the test environment, then run `pnpm exec vitest run --maxWorkers=1 --testTimeout=20000`. In PowerShell, use `$env:CTXFLOW_REQUIRE_NATIVE = '1'`. On a disposable Linux or macOS host with `/usr/bin/perl` and `sudo -n -u nobody` access, enable `CTXFLOW_TEST_DISTINCT_UID=1`. On a disposable Windows host with local account administration, enable `CTXFLOW_TEST_DISTINCT_SID=1` for the cross-account pipe check. Run these under the test fixture account, using only disposable data directories.
+
+The official checkout is `Shavaiz-Ali/ctxflow` and its default branch is `master`. A push starts CI automatically. A maintainer can use **Run workflow** on `master` to test and attest the current candidates. Record the run ID, commit SHA, target, and individual job results when deciding whether to use an artifact. [CtxFlow Actions workflow](https://github.com/Shavaiz-Ali/ctxflow/actions/workflows/ci.yml)
 
 ## Attestation and download
 
