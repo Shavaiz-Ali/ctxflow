@@ -44,9 +44,11 @@ const integrity = createHash("sha512")
   .digest("base64");
 
 if (
-  manifest.name !== "@ctxflow/cli" ||
+  manifest.name !== "@getctxflow/cli" ||
   manifest.version !== version ||
-  manifest.private !== true ||
+  manifest.private !== undefined ||
+  manifest.publishConfig?.access !== "public" ||
+  manifest.publishConfig?.registry !== "https://registry.npmjs.org/" ||
   manifest.license !== "Apache-2.0" ||
   manifest.repository?.url !== `git+${repository}.git` ||
   manifest.homepage !== `${repository}#readme` ||

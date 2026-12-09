@@ -30,7 +30,7 @@ function digest(path: string) {
 mkdirSync(destination, { recursive: true });
 for (const platform of platforms) {
   const directory = resolve(input, `ctxflow-${platform}`);
-  const archive = `ctxflow-cli-${version}.tgz`;
+  const archive = `getctxflow-cli-${version}.tgz`;
   const lines = readFileSync(join(directory, "SHA256SUMS"), "utf8").split(
     /\r?\n/,
   );
@@ -72,7 +72,7 @@ for (const platform of platforms.slice(1))
 const manifestPath = join(candidate, "package.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 if (
-  manifest.name !== "@ctxflow/cli" ||
+  manifest.name !== "@getctxflow/cli" ||
   manifest.version !== version ||
   manifest.private !== true
 )

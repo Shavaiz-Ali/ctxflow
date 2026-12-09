@@ -69,9 +69,9 @@ Each successful packaging job uploads the tested tarball, native binary, build m
 Verify the downloaded tarball against the expected repository and compare its SHA-256 against the candidate's manifest before installing:
 
 ```sh
-gh attestation verify ctxflow-cli-0.1.0.tgz -R OWNER/REPOSITORY
-shasum -a 256 ctxflow-cli-0.1.0.tgz
-npm install --global --ignore-scripts ./ctxflow-cli-0.1.0.tgz
+gh attestation verify getctxflow-cli-0.1.0.tgz -R Shavaiz-Ali/ctxflow
+shasum -a 256 getctxflow-cli-0.1.0.tgz
+npm install --global --ignore-scripts ./getctxflow-cli-0.1.0.tgz
 ```
 
 For diagnostics and manual verification see the [release guide](release.md) and [native migration guide](phase-1.5-migration.md).

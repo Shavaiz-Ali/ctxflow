@@ -8,3 +8,5 @@ The existing release workflow requires a tag even for preparation and has limite
 2. Permit a tag-free verification dispatch on the release branch. Require trusted CI provenance for the exact release commit. Keep the default branch, exact tag, guarded environment, and explicit authorization requirements for any future publication.
 3. Verify registry availability without writes and document first-publish authentication, protected approvals, partial release recovery, and the Windows signing blocker.
 4. Run fresh packed acceptance, check upgrade, rollback and agent continuity, and collect immutable hashes and hosted evidence. Record the remaining publication decisions in the preflight report.
+
+The npm organization owner selected `@getctxflow/cli` for `0.1.0`. Keep internal workspace IDs and executable names stable. The release preflight builds a public-ready archive without contacting npm for writes, then installs that exact archive on all five targets before any publishing approval can run.

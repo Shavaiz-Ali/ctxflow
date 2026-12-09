@@ -7,11 +7,11 @@ CtxFlow restores recorded decisions, constraints, and tasks when you switch betw
 Install Git, Node.js 24.14 or later in the Node 24 line or Node.js 26, and either supported coding agent. Use the npm tarball for your OS and CPU from a verified CI run. Native tarballs include the Rust executable and require no Rust build tools.
 
 ```sh
-npm install --global --ignore-scripts ./ctxflow-cli-0.1.0.tgz
+npm install --global --ignore-scripts ./getctxflow-cli-0.1.0.tgz
 ctxflow --version
 ```
 
-The intended registry name is `@ctxflow/cli`. Use the tarball until that package is published. [Verify a candidate](release.md)
+After publication, install from the registry with `npm install -g @getctxflow/cli`. [Verify a candidate](release.md)
 
 ## Start in your project
 

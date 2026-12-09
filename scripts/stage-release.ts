@@ -45,6 +45,9 @@ type Manifest = {
 const manifest = (path: string) =>
   JSON.parse(readFileSync(path, "utf8")) as Manifest;
 const root = manifest(join(workspace, "package.json"));
+const cli = manifest(join(workspace, "apps/cli/package.json"));
+if (cli.version !== root.version)
+  throw new Error("The CLI and workspace release versions must match.");
 const imports: Record<string, string> = {};
 const dependencies: Record<string, string> = {};
 const modules = new Map<string, string>();
@@ -52,7 +55,9 @@ const modules = new Map<string, string>();
 for (const directory of directories) {
   const source = join(workspace, directory);
   const pkg = manifest(join(source, "package.json"));
-  for (const [sub, { default: entry }] of Object.entries(pkg.exports ?? {})) {
+  // The executable package has no consumers in the internal import map.
+  const exports = directory === "apps/cli" ? {} : (pkg.exports ?? {});
+  for (const [sub, { default: entry }] of Object.entries(exports)) {
     if (!entry.startsWith("./dist/"))
       throw new Error("Workspace export is outside the compiled tree.");
     const original = pkg.name + (sub === "." ? "" : sub.slice(1));
@@ -206,7 +211,7 @@ writeFileSync(
   join(output, "package.json"),
   JSON.stringify(
     {
-      name: "@ctxflow/cli",
+      name: cli.name,
       private: true,
       version: root.version,
       description:
@@ -228,6 +233,10 @@ writeFileSync(
         "context",
       ],
       type: "module",
+      publishConfig: {
+        access: "public",
+        registry: "https://registry.npmjs.org/",
+      },
       engines: root.engines,
       bin: {
         ctxflow: "apps/cli/dist/bin.js",

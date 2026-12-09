@@ -26,7 +26,7 @@ const install = realpathSync.native(
     destination,
     ...(process.platform === "win32" ? [] : ["lib"]),
     "node_modules",
-    "@ctxflow",
+    "@getctxflow",
     "cli",
   ),
 );
@@ -41,7 +41,7 @@ const root = realpathSync.native(tmpdir());
 const base = realpathSync.native(
   mkdtempSync(join(root, "ctxflow-packed-test-")),
 );
-const project = join(base, "disposable-project");
+const project = join(base, "disposable project");
 const data = join(base, "data");
 const env: NodeJS.ProcessEnv = { ...process.env, CTXFLOW_DATA_DIR: data };
 delete env.CTXFLOW_DAEMON_BIN;
@@ -70,6 +70,14 @@ const cli = (...args: string[]) => run(process.execPath, [bin, ...args]);
 
 try {
   mkdirSync(project);
+  const manifest = JSON.parse(
+    readFileSync(join(install, "package.json"), "utf8"),
+  ) as { name: string; version: string; publishConfig?: { access?: string } };
+  check(
+    manifest.name === "@getctxflow/cli" &&
+      manifest.publishConfig?.access === "public",
+    "Installed npm package has the wrong name or publication access.",
+  );
   run("git", ["init", "--quiet", "-b", "main"]);
   run("git", [
     "-c",
@@ -85,8 +93,8 @@ try {
     "fixture",
   ]);
   check(
-    /^\d+\.\d+\.\d+/.test(cli("--version")),
-    "Packed CLI version is missing.",
+    cli("--version").trim() === manifest.version,
+    "Packed CLI version did not match the installed manifest.",
   );
   cli("init");
   check(

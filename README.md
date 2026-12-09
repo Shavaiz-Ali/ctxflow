@@ -43,7 +43,7 @@ node "/absolute/path/to/ctxflow/apps/cli/dist/bin.js" init
 node "/absolute/path/to/ctxflow/apps/cli/dist/bin.js" status
 ```
 
-The unscoped npm name `ctxflow` is taken. This checkout uses the private workspace package `@ctxflow/cli` and exposes the executable name `ctxflow`.
+The npm package will be `@getctxflow/cli`, with `ctxflow` as the executable. Install the verified tarball during preflight. After publication, use `npm install -g @getctxflow/cli`. [Installation guide](docs/quickstart.md)
 
 ## Connect Claude Code and Codex
 
