@@ -142,10 +142,17 @@ it.skipIf(!nativeAvailable() && process.env.CTXFLOW_REQUIRE_NATIVE !== "1")(
         const probe = fileURLToPath(
           new URL("./windows-pipe-access.ps1", import.meta.url),
         );
+        // The CI shell is PowerShell 7. Windows PowerShell must discover its
+        // own built-in Security and LocalAccounts modules for this test.
+        const probeEnv = Object.fromEntries(
+          Object.entries(options.env).filter(
+            ([name]) => name.toLowerCase() !== "psmodulepath",
+          ),
+        );
         await promisify(execFile)(
           "powershell.exe",
           ["-NoProfile", "-NonInteractive", "-File", probe, endpoint],
-          { ...options, timeout: 25_000 },
+          { ...options, env: probeEnv, timeout: 25_000 },
         );
       }
 
