@@ -18,7 +18,7 @@ Git linked worktrees share a project and retain separate worktree identities. Af
 
 ## Install a release candidate
 
-Build and install the private npm tarball from a clean prefix. The executable is `ctxflow`. Agent hooks, the MCP server, and the Node daemon ship in the candidate. Rust remains opt-in pending native parity. [Installation and packaging](docs/release.md)
+Install the private npm tarball for your platform from the hosted verification run. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. Source checkouts and Node-only tarballs use Node by default. [Installation and packaging](docs/release.md)
 
 ## Install from source
 

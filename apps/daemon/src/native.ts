@@ -194,11 +194,14 @@ export async function nativeHealth(directory: string) {
   );
 }
 
-/** Packaged executables are staged by CI and verified locally before spawning. */
-function packagedNative(filename: string): string | undefined {
+const nativeFilename =
+  process.platform === "win32" ? "ctxflow-daemon.exe" : "ctxflow-daemon";
+
+/** Verify the packaged binary before allowing automatic selection. */
+export function packagedNativeBinary(): string | undefined {
   const path = fileURLToPath(
     new URL(
-      `../../../native/${process.platform}-${process.arch}/${filename}`,
+      `../../../native/${process.platform}-${process.arch}/${nativeFilename}`,
       import.meta.url,
     ),
   );
@@ -253,29 +256,30 @@ export function nativeBinary() {
   const override = process.env.CTXFLOW_DAEMON_BIN;
   if (override && !isAbsolute(override))
     throw new Error("Set CTXFLOW_DAEMON_BIN to an absolute executable path.");
-  const filename =
-    process.platform === "win32" ? "ctxflow-daemon.exe" : "ctxflow-daemon";
   if (override) {
     if (statIfPresent(override)?.isFile()) return override;
     throw new Error(
       "CTXFLOW_DAEMON_BIN does not point to a regular executable.",
     );
   }
-  const packaged = packagedNative(filename);
+  const packaged = packagedNativeBinary();
   if (packaged) return packaged;
   for (const profile of ["release", "debug"]) {
     const path = fileURLToPath(
-      new URL(`../../../target/${profile}/${filename}`, import.meta.url),
+      new URL(`../../../target/${profile}/${nativeFilename}`, import.meta.url),
     );
     if (path && statIfPresent(path)?.isFile()) return path;
   }
   throw new Error(
-    "No native daemon for this installation. Install a verified platform artifact, build with cargo build --locked -p ctxflow-daemon, or set CTXFLOW_DAEMON_BIN. Run ctxflow daemon start for the Node daemon.",
+    "No native daemon for this installation. Install a verified platform artifact, build with cargo build --locked -p ctxflow-daemon, or set CTXFLOW_DAEMON_BIN. Use ctxflow daemon start --node for the Node daemon.",
   );
 }
 
-export async function runNative(directory: string, worktree?: string) {
-  const binary = nativeBinary();
+export async function runNative(
+  directory: string,
+  worktree?: string,
+  binary = nativeBinary(),
+) {
   openStorage(directory).close();
   const args = ["--data-dir", directory];
   if (worktree) args.push("--watch-worktree", resolve(worktree));

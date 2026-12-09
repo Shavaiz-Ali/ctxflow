@@ -22,12 +22,13 @@ import {
   nativeBinary,
   nativeHealth,
   nativeRequest,
+  packagedNativeBinary,
   runNative,
   startDaemon,
   stopDaemon,
 } from "@ctxflow/daemon";
 import { verifySqlite } from "@ctxflow/storage";
-import { Command, CommanderError } from "commander";
+import { Command, CommanderError, Option } from "commander";
 import { registerContextCommands } from "./context.js";
 import { registerIntegrationCommands } from "./integrations.js";
 import { registerLiveCommands } from "./live.js";
@@ -66,16 +67,17 @@ function printAutomation(project: ProjectLocation, directory: string) {
     console.log(
       `Capture: ${state.capture ? "enabled" : "disabled"} | Refresh: ${state.paused ? "paused" : "available"} | Pending: ${state.pending} | Last activity: ${state.lastActivity ?? "none"}`,
     );
-  let binary: string | undefined;
   try {
-    binary = nativeBinary();
+    const packaged = packagedNativeBinary();
+    const binary = packaged ?? nativeBinary();
+    console.log(
+      `Native binary: available at ${safeLine(binary)} (${packaged ? "default" : "opt-in build"})`,
+    );
   } catch (error) {
     console.log(
       `Native binary: ${error instanceof Error ? safeLine(error.message) : "unavailable"}`,
     );
   }
-  if (binary)
-    console.log(`Native binary: available at ${safeLine(binary)} (opt-in)`);
   return state;
 }
 
@@ -131,7 +133,13 @@ export function createCli(version: string): Command {
   daemonCommand
     .command("start")
     .description("Run the local daemon in the foreground")
-    .option("--native", "Try the Rust implementation")
+    .option("--native", "Require the Rust daemon")
+    .addOption(
+      new Option("--node", "Use the Node compatibility daemon").conflicts([
+        "native",
+        "watchWorktree",
+      ]),
+    )
     .option(
       "--watch-worktree <path>",
       "Observe HEAD changes in a registered worktree",
@@ -139,13 +147,19 @@ export function createCli(version: string): Command {
     .action(
       async ({
         native,
+        node,
         watchWorktree,
       }: {
         native?: boolean;
+        node?: boolean;
         watchWorktree?: string;
       }) => {
         const directory = dataDirectory();
         if (native || watchWorktree) return runNative(directory, watchWorktree);
+        // Automatic selection is limited to the verified platform package.
+        // Source checkouts and Node-only archives keep the compatibility path.
+        const packaged = node ? undefined : packagedNativeBinary();
+        if (packaged) return runNative(directory, undefined, packaged);
         const daemon = await startDaemon(directory);
         const stop = () => {
           void daemon.stop().catch(() => {
@@ -166,10 +180,18 @@ export function createCli(version: string): Command {
   daemonCommand
     .command("stop")
     .description("Shut down the local daemon")
-    .option("--native", "Contact the Rust implementation")
-    .action(async ({ native }: { native?: boolean }) => {
+    .option("--native", "Stop the Rust daemon")
+    .addOption(
+      new Option("--node", "Stop the Node compatibility daemon").conflicts(
+        "native",
+      ),
+    )
+    .action(async ({ native, node }: { native?: boolean; node?: boolean }) => {
       const directory = dataDirectory();
-      if (native) await nativeRequest(directory, { method: "shutdown" });
+      const runningNative =
+        !node &&
+        (native || (await nativeHealth(directory).catch(() => undefined)));
+      if (runningNative) await nativeRequest(directory, { method: "shutdown" });
       else await stopDaemon(directory);
     });
   program

@@ -141,3 +141,16 @@ jobs:
           subject-path: |
             candidates/*/*.tgz
             candidates/*/ctxflow-daemon*
+      - name: Verify provenance for every packaged archive and binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          subjects=(candidates/*/*.tgz candidates/*/ctxflow-daemon*)
+          test "${#subjects[@]}" -eq 10
+          for subject in "${subjects[@]}"; do
+            gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-digest "$GITHUB_SHA"
+          done

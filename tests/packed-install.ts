@@ -169,8 +169,7 @@ try {
 
   // Each runtime starts from the same populated database. Use the actual
   // installed command to stop it so packaging also covers the control path.
-  async function cycle(native: boolean) {
-    const flags = native ? ["--native"] : [];
+  async function cycle(native: boolean, flags: string[]) {
     const child = spawn(process.execPath, [bin, "daemon", "start", ...flags], {
       cwd: project,
       env,
@@ -233,8 +232,9 @@ try {
     }
   }
 
-  await cycle(false);
-  if (process.argv.includes("--native")) {
+  const nativeArtifact = process.argv.includes("--native");
+  await cycle(false, nativeArtifact ? ["--node"] : []);
+  if (nativeArtifact) {
     const filename =
       process.platform === "win32" ? "ctxflow-daemon.exe" : "ctxflow-daemon";
     check(
@@ -248,7 +248,7 @@ try {
       ),
       "The installed native binary is missing.",
     );
-    await cycle(true);
+    await cycle(true, []);
     const manifest = join(
       install,
       "native",
@@ -259,25 +259,21 @@ try {
     try {
       const altered = { ...JSON.parse(original), sha256: "0".repeat(64) };
       writeFileSync(manifest, JSON.stringify(altered));
-      const rejected = spawnSync(
-        process.execPath,
-        [bin, "daemon", "start", "--native"],
-        {
-          cwd: project,
-          env,
-          encoding: "utf8",
-          windowsHide: true,
-          timeout: 10000,
-        },
-      );
+      const rejected = spawnSync(process.execPath, [bin, "daemon", "start"], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 10000,
+      });
       check(
         rejected.status === 1 &&
           rejected.stderr.includes("checksum validation"),
         "The CLI did not reject a mismatched native digest.",
       );
-      // A failed explicit Rust start must let the user start Node via the
-      // normal command and continue using the same persisted data.
-      await cycle(false);
+      // A corrupted native package must fail closed. Explicit rollback still
+      // opens the same database with the Node daemon.
+      await cycle(false, ["--node"]);
     } finally {
       writeFileSync(manifest, original);
     }

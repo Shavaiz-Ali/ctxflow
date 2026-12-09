@@ -2,13 +2,15 @@
 
 The [CI workflow](../.github/workflows/ci.yml) pairs each proposed native binary with a runner of the same architecture. It checks Node's runtime architecture before testing or staging the binary. Node 24 runs the release build and npm installation on each target. Node 26 also runs regressions on Windows x64, Linux x64, and macOS ARM64.
 
-| Candidate target | Runner             | Hosted result   |
-| ---------------- | ------------------ | --------------- |
-| Windows x64      | `windows-2025`     | No run verified |
-| Linux x64        | `ubuntu-24.04`     | No run verified |
-| Linux ARM64      | `ubuntu-24.04-arm` | No run verified |
-| macOS ARM64      | `macos-15`         | No run verified |
-| macOS x64        | `macos-15-intel`   | No run verified |
+| Candidate target | Runner             | Hosted result             |
+| ---------------- | ------------------ | ------------------------- |
+| Windows x64      | `windows-2025`     | Passed in run 48252708546 |
+| Linux x64        | `ubuntu-24.04`     | Passed in run 48252708546 |
+| Linux ARM64      | `ubuntu-24.04-arm` | Passed in run 48252708546 |
+| macOS ARM64      | `macos-15`         | Passed in run 48252708546 |
+| macOS x64        | `macos-15-intel`   | Passed in run 48252708546 |
+
+Run 48252708546 passed all eight matrix jobs, including the five native builds and packed installations. [Hosted parity run](https://github.com/Shavaiz-Ali/ctxflow/actions/runs/48252708546)
 
 The workflow uses supported standard GitHub runner labels. Availability depends on repository and organization settings. [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
