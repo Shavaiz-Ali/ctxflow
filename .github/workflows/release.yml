@@ -139,16 +139,20 @@ jobs:
           # The prepared archive always stays private unless promotion is approved.
           (cd publish/package && npm pkg delete private && npm pack --ignore-scripts --pack-destination ..)
           (cd publish && sha256sum "$archive" > SHA256SUMS)
-          npm publish "publish/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag beta --provenance
+          # Plain npm install follows latest. Explicit semver prereleases use beta.
+          version="${RELEASE_TAG#v}"
+          dist_tag=latest
+          if [[ "$version" == *-beta.* ]]; then dist_tag=beta; fi
+          npm publish "publish/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$dist_tag" --provenance
           integrity="sha512-$(openssl dgst -sha512 -binary "publish/$archive" | openssl base64 -A)"
           for attempt in {1..8}; do
-            published=$(npm view "@ctxflow/cli@${RELEASE_TAG#v}" dist.integrity --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
-            beta=$(npm view @ctxflow/cli dist-tags.beta --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
-            if [[ "$published" == "\"$integrity\"" && "$beta" == "\"${RELEASE_TAG#v}\"" ]]; then break; fi
+            published=$(npm view "@ctxflow/cli@$version" dist.integrity --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
+            tagged=$(npm view @ctxflow/cli "dist-tags.$dist_tag" --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
+            if [[ "$published" == "\"$integrity\"" && "$tagged" == "\"$version\"" ]]; then break; fi
             sleep 5
           done
           test "$published" = "\"$integrity\""
-          test "$beta" = "\"${RELEASE_TAG#v}\""
+          test "$tagged" = "\"$version\""
           gh release create "$RELEASE_TAG" "publish/$archive" publish/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "CtxFlow $RELEASE_TAG" \
             --notes-file docs/beta-release-notes.md
