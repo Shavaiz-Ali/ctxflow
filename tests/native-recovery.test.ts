@@ -39,8 +39,15 @@ it.skipIf(!nativeAvailable() && process.env.CTXFLOW_REQUIRE_NATIVE !== "1")(
     const args = ["--data-dir", env.data];
     let child: ChildProcess | undefined;
     let closed: Promise<unknown[]> | undefined;
+    let stderr = "";
     async function launch() {
-      child = spawn(binary, args, { ...options, stdio: "ignore" });
+      child = spawn(binary, args, {
+        ...options,
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+      child.stderr?.on("data", (chunk) => {
+        stderr += String(chunk);
+      });
       closed = once(child, "close");
       void closed.catch(() => undefined);
       await expect
@@ -214,6 +221,9 @@ it.skipIf(!nativeAvailable() && process.env.CTXFLOW_REQUIRE_NATIVE !== "1")(
       await nativeRequest(env.data, { method: "shutdown" });
       expect(await closed).toEqual([0, null]);
       await expect(nativeHealth(env.data)).rejects.toThrow();
+    } catch (error) {
+      if (stderr) console.error(stderr);
+      throw error;
     } finally {
       if (child && child.exitCode === null && child.signalCode === null)
         child.kill("SIGKILL");

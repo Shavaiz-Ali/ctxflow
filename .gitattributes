@@ -1,0 +1,2 @@
+# Keep checkout line endings consistent with Biome and rustfmt in every runner.
+* text=auto eol=lf

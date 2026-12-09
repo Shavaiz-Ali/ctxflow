@@ -58,10 +58,15 @@ mod implementation {
 
         pub async fn accept(&mut self) -> io::Result<Box<dyn Stream>> {
             let (stream, _) = self.listener.accept().await?;
-            if stream.peer_cred()?.uid() != self.owner {
+            // A client can disconnect before macOS finishes getpeereid.
+            // Reject that connection without treating it as a listener error.
+            if !stream
+                .peer_cred()
+                .is_ok_and(|peer| peer.uid() == self.owner)
+            {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
-                    "Peer owner mismatch.",
+                    "Could not verify the IPC peer owner.",
                 ));
             }
             Ok(Box::new(stream))
