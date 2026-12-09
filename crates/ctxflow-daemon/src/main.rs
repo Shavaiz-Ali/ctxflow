@@ -66,13 +66,19 @@ fn database(path: &Path) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+fn read_sequence(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<u64> {
+    // SQLite INTEGER is signed. The protocol only exposes nonnegative cursors.
+    let value: i64 = row.get(column)?;
+    u64::try_from(value).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(column, value))
+}
+
 fn status(path: &Path, sessions: usize, git_changes: u64) -> rusqlite::Result<DaemonStatus> {
     let conn = database(path)?;
     let schema_version = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let event_sequence = conn.query_row(
         "SELECT coalesce(max(sequence),0) FROM context_events",
         [],
-        |row| row.get(0),
+        |row| read_sequence(row, 0),
     )?;
     Ok(DaemonStatus {
         pid: std::process::id(),

@@ -10,7 +10,7 @@ use std::{
 use tokio::sync::watch;
 use uuid::Uuid;
 
-use crate::{State, database};
+use crate::{State, database, read_sequence};
 
 pub struct WakeMarker(PathBuf);
 
@@ -74,7 +74,7 @@ fn page(path: &Path, query: &WatchParams) -> rusqlite::Result<Option<NoticePage>
     };
     let floor: u64 = conn.query_row(
         "SELECT sequence FROM live_event_refs WHERE project_id=?1 ORDER BY sequence DESC LIMIT 1 OFFSET 5000",
-        [&project], |row| row.get(0),
+        [&project], |row| read_sequence(row, 0),
     ).optional()?.unwrap_or(0);
     // The transport returns event IDs only. TypeScript resolves payload
     // evidence and owns acknowledgement and replay cursors.
@@ -85,13 +85,12 @@ fn page(path: &Path, query: &WatchParams) -> rusqlite::Result<Option<NoticePage>
            OR (e.branch_id IS ?4 AND e.branch_id IS NOT NULL AND e.scope IS NOT 'session')
          ) ORDER BY e.sequence LIMIT 12",
     )?;
-    let rows = statement.query_map(
-        params![project, query.after.max(floor), session, scope.0],
-        |row| {
-            let id: String = row.get(0)?;
-            Ok((id, row.get::<_, u64>(1)?, row.get::<_, String>(2)?))
-        },
-    )?;
+    // A cursor beyond SQLite's largest sequence is already ahead of every row.
+    let after = i64::try_from(query.after.max(floor)).unwrap_or(i64::MAX);
+    let rows = statement.query_map(params![project, after, session, scope.0], |row| {
+        let id: String = row.get(0)?;
+        Ok((id, read_sequence(row, 1)?, row.get::<_, String>(2)?))
+    })?;
     let mut events = Vec::new();
     for row in rows {
         let (id, sequence, kind) = row?;
