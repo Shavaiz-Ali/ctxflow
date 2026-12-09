@@ -2,13 +2,13 @@
 
 The [CI workflow](../.github/workflows/ci.yml) pairs each proposed native binary with a runner of the same architecture. It checks Node's runtime architecture before testing or staging the binary. Node 24 runs the release build and npm installation on each target. Node 26 also runs regressions on Windows x64, Linux x64, and macOS ARM64.
 
-| Candidate target | Runner | Hosted result |
-| --- | --- | --- |
-| Windows x64 | `windows-2025` | No run verified |
-| Linux x64 | `ubuntu-24.04` | No run verified |
-| Linux ARM64 | `ubuntu-24.04-arm` | No run verified |
-| macOS ARM64 | `macos-15` | No run verified |
-| macOS x64 | `macos-15-intel` | No run verified |
+| Candidate target | Runner             | Hosted result   |
+| ---------------- | ------------------ | --------------- |
+| Windows x64      | `windows-2025`     | No run verified |
+| Linux x64        | `ubuntu-24.04`     | No run verified |
+| Linux ARM64      | `ubuntu-24.04-arm` | No run verified |
+| macOS ARM64      | `macos-15`         | No run verified |
+| macOS x64        | `macos-15-intel`   | No run verified |
 
 The workflow uses supported standard GitHub runner labels. Availability depends on repository and organization settings. [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
@@ -16,19 +16,19 @@ The workflow uses supported standard GitHub runner labels. Availability depends 
 
 - Cargo formatting, locked builds, tests and Clippy run on the stable toolchain.
 - TypeScript build and type checking, Biome, and Vitest run with `CTXFLOW_REQUIRE_NATIVE=1`. A missing binary fails the native gate.
-- Linux tests use the runner's existing `nobody` account to check that the kernel denies the socket connection from a different UID. Unix tests check owner-private data directory requirements and socket mode. The Windows gate creates a temporary standard account on the disposable runner, requires access denied against the live named pipe, and removes the account. The macOS distinct-user connection test remains pending.
+- Linux and macOS tests use the runner's existing `nobody` account to check that the kernel denies the socket connection from a different UID. Unix tests check owner-private data directory requirements and socket mode. The Windows gate creates a temporary standard account on the disposable runner, requires access denied against the live named pipe, and removes the account.
 - Each release job installs its tarball into an isolated global npm prefix. The smoke test starts Node and Rust against the same populated database, checks runtime diagnostics, rejects a mismatched native checksum, and returns to Node. Provider regression tests in CI use documented payloads and local MCP stdio.
 
 ## Parity checklist
 
-| Coordination behavior | Node coverage | Rust coverage in the native gate |
-| --- | --- | --- |
-| Start, stop, health and single-instance lock | CLI and daemon tests | Native IPC integration and packed lifecycle |
-| Multiple projects and session registration | Live sync and storage tests | Concurrent registrations and health calls |
-| Session leases and branch-aware subscriptions | Live agent sessions and scoped replay | Lease-backed watches, branch isolation and mismatched project/session denial |
-| Event notices, missed-event replay and reconnection | Durable event replay and cancellation tests | Committed references, resumed watches and replay after killing the daemon |
-| Database compatibility and runtime switching | Migration and installed CLI tests | Native health against TypeScript schema and the packed Node → Rust → Node test |
-| Local transport security | Private Unix files and Windows HMAC | Unix owner and permission checks, Linux distinct UID, Windows distinct SID |
+| Coordination behavior                               | Node coverage                               | Rust coverage in the native gate                                               |
+| --------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| Start, stop, health and single-instance lock        | CLI and daemon tests                        | Native IPC integration and packed lifecycle                                    |
+| Multiple projects and session registration          | Live sync and storage tests                 | Concurrent registrations and health calls                                      |
+| Session leases and branch-aware subscriptions       | Live agent sessions and scoped replay       | Lease-backed watches, branch isolation and mismatched project/session denial   |
+| Event notices, missed-event replay and reconnection | Durable event replay and cancellation tests | Committed references, resumed watches and replay after killing the daemon      |
+| Database compatibility and runtime switching        | Migration and installed CLI tests           | Native health against TypeScript schema and the packed Node → Rust → Node test |
+| Local transport security                            | Private Unix files and Windows HMAC         | Unix owner and permission checks, Linux distinct UID, Windows distinct SID     |
 
 The native coverage column describes gates that require execution on the listed targets. The local Windows checkout lacks the MSVC linker and Git metadata, so neither native IPC nor a hosted run was verified here. Node remains the default.
 
@@ -56,7 +56,7 @@ pnpm typecheck
 pnpm lint
 ```
 
-Set `CTXFLOW_REQUIRE_NATIVE=1` in the test environment, then run `pnpm exec vitest run --maxWorkers=1 --testTimeout=20000`. In PowerShell, use `$env:CTXFLOW_REQUIRE_NATIVE = '1'`. On a disposable Linux host with `sudo -n -u nobody` access, enable `CTXFLOW_TEST_DISTINCT_UID=1`. On a disposable Windows host with local account administration, enable `CTXFLOW_TEST_DISTINCT_SID=1` for the cross-account pipe check. Run these under the test fixture account, using only disposable data directories.
+Set `CTXFLOW_REQUIRE_NATIVE=1` in the test environment, then run `pnpm exec vitest run --maxWorkers=1 --testTimeout=20000`. In PowerShell, use `$env:CTXFLOW_REQUIRE_NATIVE = '1'`. On a disposable Linux or macOS host with `/usr/bin/perl` and `sudo -n -u nobody` access, enable `CTXFLOW_TEST_DISTINCT_UID=1`. On a disposable Windows host with local account administration, enable `CTXFLOW_TEST_DISTINCT_SID=1` for the cross-account pipe check. Run these under the test fixture account, using only disposable data directories.
 
 ## Attestation and download
 

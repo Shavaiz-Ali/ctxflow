@@ -18,11 +18,11 @@ A live watch requires the registered project and an active session lease. The da
 
 ## Storage and permissions
 
-| Platform | Default location |
-| --- | --- |
-| Linux | `$XDG_DATA_HOME/ctxflow` if absolute, otherwise `~/.local/share/ctxflow` |
-| macOS | `~/Library/Application Support/CtxFlow` |
-| Windows | `%LOCALAPPDATA%\CtxFlow` |
+| Platform | Default location                                                         |
+| -------- | ------------------------------------------------------------------------ |
+| Linux    | `$XDG_DATA_HOME/ctxflow` if absolute, otherwise `~/.local/share/ctxflow` |
+| macOS    | `~/Library/Application Support/CtxFlow`                                  |
+| Windows  | `%LOCALAPPDATA%\CtxFlow`                                                 |
 
 `ctxflow status` shows the effective directory. An absolute `CTXFLOW_DATA_DIR` overrides it. Unix creates CtxFlow directories with owner-only access and regular data files with mode 0600. On Windows, keep the data directory in a user profile with private inherited ACLs, especially when setting an override. SQLite may create `-wal` and `-shm` sidecars. Use SQLite-aware backup procedures. Project config contains an ID and version, and `.ctxflow/` can be ignored in source control.
 

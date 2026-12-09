@@ -15,10 +15,10 @@ ctxflow integrations
 
 `connect claude-code` and `connect codex` install one integration. Review the preview and confirm interactively, or use `--yes` to approve in a script. CtxFlow inspects the executable and current configuration before previewing. You can prepare configuration before installing the agent. The installation record contains the managed entries needed to reverse the change. JSON may be reformatted. Codex's unrelated TOML is preserved as written.
 
-| Provider | Project files | Supported lifecycle hooks |
-| --- | --- | --- |
+| Provider    | Project files                              | Supported lifecycle hooks                                                                                  |
+| ----------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | Claude Code | `.claude/settings.local.json`, `.mcp.json` | SessionStart, SessionEnd, UserPromptSubmit, Stop, PostToolUse, PostToolUseFailure, PreCompact, PostCompact |
-| Codex | `.codex/hooks.json`, `.codex/config.toml` | SessionStart, SessionEnd, UserPromptSubmit, Stop, PostToolUse, PreCompact, PostCompact |
+| Codex       | `.codex/hooks.json`, `.codex/config.toml`  | SessionStart, SessionEnd, UserPromptSubmit, Stop, PostToolUse, PreCompact, PostCompact                     |
 
 Restart your host after connecting, accept its project trust prompt, and approve the CtxFlow MCP server if prompted. In Codex, review and trust the managed commands with `/hooks`, then start a new session or resume an existing one. Use a current provider build that supports the configured hook events, Claude's command `args`, and Codex's Windows command override on Windows. The installed commands contain absolute paths to your Node executable, CtxFlow build, checkout, and data directory. Keep these machine-specific changes local and reconnect if those paths change. Linked worktrees share capture policy and storage, and need their own project hook installation.
 
@@ -80,13 +80,13 @@ The [Phase 5 verification record](phase-5-verification.md) covers the later Clau
 
 On Windows with Node.js 26.3.1 and a small temporary Git repository, ten automatic session-end checkpoints took 2.1–4.2 ms inside the transaction, with a median of 2.9 ms. This measures the checkpoint lookup, evidence selection, and writes. A separate 12-delivery sample ran the generated Windows hook commands with recorded-shape inputs.
 
-| Sample | Observed value |
-| --- | --- |
-| Startup restoration, including PowerShell, Node, Git, and SQLite | Median 2.88 s, range 2.39–4.01 s |
-| New tool receipt | Median 2.24 s, range 1.89–2.37 s |
-| Duplicate tool receipt | Median 2.74 s, range 2.09–3.37 s. The duplicate avoided an additional receipt and evidence row. |
-| Peak resident memory per Node hook worker | 187–202 MiB |
-| Query and decode up to 50 receipts | 0.33 ms mean across 100 local reads |
+| Sample                                                           | Observed value                                                                                  |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Startup restoration, including PowerShell, Node, Git, and SQLite | Median 2.88 s, range 2.39–4.01 s                                                                |
+| New tool receipt                                                 | Median 2.24 s, range 1.89–2.37 s                                                                |
+| Duplicate tool receipt                                           | Median 2.74 s, range 2.09–3.37 s. The duplicate avoided an additional receipt and evidence row. |
+| Peak resident memory per Node hook worker                        | 187–202 MiB                                                                                     |
+| Query and decode up to 50 receipts                               | 0.33 ms mean across 100 local reads                                                             |
 
 These are samples from one Windows workstation. Shell and process launch costs affect the wall time, and short SessionEnd deadlines can make interruption recovery necessary on a busy machine.
 

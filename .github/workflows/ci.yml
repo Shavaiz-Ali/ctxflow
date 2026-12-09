@@ -79,7 +79,7 @@ jobs:
         env:
           CTXFLOW_REQUIRE_NATIVE: "1"
           CTXFLOW_TEST_DISTINCT_SID: ${{ runner.os == 'Windows' && '1' || '0' }}
-          CTXFLOW_TEST_DISTINCT_UID: ${{ runner.os == 'Linux' && '1' || '0' }}
+          CTXFLOW_TEST_DISTINCT_UID: ${{ runner.os != 'Windows' && '1' || '0' }}
       - name: Build and test the packed native candidate
         if: matrix.package
         shell: pwsh

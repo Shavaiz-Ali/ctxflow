@@ -21,16 +21,16 @@ The test ran Claude Code 2.1.337 and Codex CLI 0.174.0-alpha.17 in a disposable 
 
 Windows x64, Git 2.54.0, Node.js 26.3.1, and five observations per run in a small Git fixture. Each pair is median / p95. The cold measurements use new PowerShell and Node processes. The warm service keeps the imports and SQLite connection open and still inspects Git for each lifecycle event.
 
-| Metric | Before | After | Phase 5 median goal |
-| --- | ---: | ---: | ---: |
-| Cold startup restoration | 2,356 / 2,547 ms | 1,599 / 2,347 ms | <500 ms |
-| Warm startup restoration | 393 / 412 ms | 382 / 428 ms | — |
-| Hook worker imports | 1,741 / 2,035 ms | 68 / 89 ms | — |
-| Hook peak resident memory | 195 / 196 MiB | 77 / 77 MiB | — |
-| Indexed event retrieval | 0.89 / 3.20 ms | 0.91 / 5.78 ms | — |
-| Incremental delivery | 5.57 / 9.28 ms | 5.17 / 7.99 ms | <10 ms |
-| Commit to IPC notification | 106.09 / 111.56 ms | 109.35 / 114.75 ms | <150 ms |
-| Checkpoint generation | 6.73 / 61.40 ms | 4.50 / 35.28 ms | <20 ms |
+| Metric                     |             Before |              After | Phase 5 median goal |
+| -------------------------- | -----------------: | -----------------: | ------------------: |
+| Cold startup restoration   |   2,356 / 2,547 ms |   1,599 / 2,347 ms |             <500 ms |
+| Warm startup restoration   |       393 / 412 ms |       382 / 428 ms |                   — |
+| Hook worker imports        |   1,741 / 2,035 ms |         68 / 89 ms |                   — |
+| Hook peak resident memory  |      195 / 196 MiB |        77 / 77 MiB |                   — |
+| Indexed event retrieval    |     0.89 / 3.20 ms |     0.91 / 5.78 ms |                   — |
+| Incremental delivery       |     5.57 / 9.28 ms |     5.17 / 7.99 ms |              <10 ms |
+| Commit to IPC notification | 106.09 / 111.56 ms | 109.35 / 114.75 ms |             <150 ms |
+| Checkpoint generation      |    6.73 / 61.40 ms |    4.50 / 35.28 ms |              <20 ms |
 
 The warm, import, and memory baselines came from a separate profiling run before bundling. The other baseline values came from the original benchmark. On the final run, the standalone PowerShell launch had a 621 ms median and Git inspection in the cold path had a 355 ms median. A bundled run under concurrent install and provider activity measured 2,541 / 6,675 ms for cold startup. These are local samples. The Windows cold-start target remains open.
 

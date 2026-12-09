@@ -97,18 +97,19 @@ it.skipIf(!nativeAvailable() && process.env.CTXFLOW_REQUIRE_NATIVE !== "1")(
       if (process.platform !== "win32")
         expect(statSync(endpoint).mode & 0o777).toBe(0o600);
       if (
-        process.platform === "linux" &&
+        process.platform !== "win32" &&
         process.env.CTXFLOW_TEST_DISTINCT_UID === "1"
       ) {
-        // The hosted Linux runner can use its existing nobody account.
-        // Require a different UID and a permission denial from the kernel.
+        // Run under the runner's existing nobody account. Use system Perl so
+        // the probe can start even if the Node tool cache is private.
         const probe = `
-          const { createConnection } = require("node:net");
-          if (String(process.getuid()) === process.argv[2]) process.exit(11);
-          const socket = createConnection(process.argv[1]);
-          socket.once("connect", () => process.exit(12));
-          socket.once("error", (error) => process.exit(error.code === "EACCES" ? 0 : 13));
-          socket.setTimeout(3500, () => process.exit(14));
+          use Socket qw(AF_UNIX SOCK_STREAM sockaddr_un);
+          use Errno qw(EACCES);
+          exit 11 if $> == $ARGV[1];
+          socket(my $sock, AF_UNIX, SOCK_STREAM, 0) or exit 15;
+          alarm 4;
+          exit 12 if connect($sock, sockaddr_un($ARGV[0]));
+          exit($! == EACCES ? 0 : 13);
         `;
         await promisify(execFile)(
           "sudo",
@@ -117,7 +118,7 @@ it.skipIf(!nativeAvailable() && process.env.CTXFLOW_REQUIRE_NATIVE !== "1")(
             "-u",
             "nobody",
             "--",
-            process.execPath,
+            "/usr/bin/perl",
             "-e",
             probe,
             endpoint,

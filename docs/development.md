@@ -8,15 +8,15 @@ Build the workspace, stage a private tarball, and exercise it through an indepen
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm install --frozen-lockfile` | Install the exact workspace dependencies. |
-| `pnpm build` | Build workspace packages in dependency order and emit declarations. |
-| `pnpm dev` | Build TypeScript and start the Node compatibility daemon in the foreground. |
-| `pnpm test` | Build and run unit and integration tests. |
-| `pnpm typecheck` | Build declarations and check workspace and test types. |
-| `pnpm lint` | Check Biome linting, formatting, and import order. |
-| `pnpm format` | Apply safe Biome fixes and formatting. |
+| Command                          | Purpose                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Install the exact workspace dependencies.                                   |
+| `pnpm build`                     | Build workspace packages in dependency order and emit declarations.         |
+| `pnpm dev`                       | Build TypeScript and start the Node compatibility daemon in the foreground. |
+| `pnpm test`                      | Build and run unit and integration tests.                                   |
+| `pnpm typecheck`                 | Build declarations and check workspace and test types.                      |
+| `pnpm lint`                      | Check Biome linting, formatting, and import order.                          |
+| `pnpm format`                    | Apply safe Biome fixes and formatting.                                      |
 
 Set `CTXFLOW_DATA_DIR` to an absolute private directory to isolate development data. Create separate test data with a temporary directory instead of reusing a developer database. On Unix, choose a short directory path if the daemon reports a socket path limit.
 
@@ -103,18 +103,18 @@ Build the workspace and run `ctxflow init` from the target project. Use `ctxflow
 node /absolute/path/to/ctxflow/packages/mcp-server/dist/bin.js --project /absolute/path/to/project
 ```
 
-| Tool | Arguments | Result |
-| --- | --- | --- |
-| `ctxflow_status` | None | Project identity, registration, configuration and database status. |
-| `ctxflow_get_project` | None | Metadata for the registered project. |
-| `ctxflow_list_context` | Optional `branch`, `category`, `sessionId`, `from`, `to`, `keyword`, `limit`, `offset` | One page of matching entries. |
-| `ctxflow_get_snapshot` | `snapshotId` | A persisted snapshot with evidence excerpts. |
-| `ctxflow_capture_context` | `category`, `content`, optional `scope`, `branch`, `source`, `sourceReference`, `sessionId`, `taskState` | A captured or existing entry. |
-| `ctxflow_create_snapshot` | Optional `branch` | A persisted snapshot for the selection. |
-| `ctxflow_create_handoff` | Optional `branch`, `targetProvider`, `sessionId` | A persistent handoff and its snapshot. |
-| `ctxflow_list_handoffs` | Optional `branch`, `sessionId`, `limit`, `offset` | A page of handoff IDs and metadata. |
-| `ctxflow_get_handoff` | `handoffId` | A handoff with evidence and reachability metadata. |
-| `ctxflow_resume_context` | Optional `branch` or `handoffId` | Continuation context for the selection. |
+| Tool                      | Arguments                                                                                                | Result                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `ctxflow_status`          | None                                                                                                     | Project identity, registration, configuration and database status. |
+| `ctxflow_get_project`     | None                                                                                                     | Metadata for the registered project.                               |
+| `ctxflow_list_context`    | Optional `branch`, `category`, `sessionId`, `from`, `to`, `keyword`, `limit`, `offset`                   | One page of matching entries.                                      |
+| `ctxflow_get_snapshot`    | `snapshotId`                                                                                             | A persisted snapshot with evidence excerpts.                       |
+| `ctxflow_capture_context` | `category`, `content`, optional `scope`, `branch`, `source`, `sourceReference`, `sessionId`, `taskState` | A captured or existing entry.                                      |
+| `ctxflow_create_snapshot` | Optional `branch`                                                                                        | A persisted snapshot for the selection.                            |
+| `ctxflow_create_handoff`  | Optional `branch`, `targetProvider`, `sessionId`                                                         | A persistent handoff and its snapshot.                             |
+| `ctxflow_list_handoffs`   | Optional `branch`, `sessionId`, `limit`, `offset`                                                        | A page of handoff IDs and metadata.                                |
+| `ctxflow_get_handoff`     | `handoffId`                                                                                              | A handoff with evidence and reachability metadata.                 |
+| `ctxflow_resume_context`  | Optional `branch` or `handoffId`                                                                         | Continuation context for the selection.                            |
 
 The server uses the stable v2 Model Context Protocol SDK. Its stdio entry point negotiates with v2 and older compatible clients. [Official SDK stdio documentation](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio)
 
@@ -125,7 +125,13 @@ For Claude Code, add a `ctxflow` entry under `mcpServers` in the project's `.mcp
   "mcpServers": {
     "ctxflow": {
       "command": "node",
-      "args": ["/absolute/path/to/ctxflow/packages/mcp-server/dist/bin.js", "--project", "/absolute/path/to/project", "--provider", "claude-code"]
+      "args": [
+        "/absolute/path/to/ctxflow/packages/mcp-server/dist/bin.js",
+        "--project",
+        "/absolute/path/to/project",
+        "--provider",
+        "claude-code"
+      ]
     }
   }
 }

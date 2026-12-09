@@ -59,20 +59,20 @@ Phase 5 adds stage-level timing and an independently installed release smoke tes
 
 Six samples per operation on Windows with Node.js 26.3.1 used the same benchmark harness. The final run overlapped a regression run, so process-launch numbers reflect workstation contention.
 
-| Operation | Final p50 | Final p95 |
-| --- | ---: | ---: |
-| Generated Codex startup hook from PowerShell | 3,300 ms | 5,814 ms |
-| Empty PowerShell launch | 722 ms | 1,444 ms |
-| Empty Node launch | 187 ms | 241 ms |
-| Node plus hook dependencies | 1,837 ms | 2,750 ms |
-| Checkout inspection | 343 ms | 748 ms |
-| SQLite open and schema check | 4.37 ms | 9.40 ms |
-| Context event persistence | 8.03 ms | 25.12 ms |
-| Commit to IPC notice | 104 ms | 116 ms |
-| Indexed event retrieval | 0.85 ms | 1.72 ms |
-| Incremental selection, formatting, and offer | 4.10 ms | 18.09 ms |
-| Cursor acknowledgement | 0.35 ms | 0.88 ms |
-| Checkpoint selection and writes | 7.59 ms | 40.07 ms |
+| Operation                                    | Final p50 | Final p95 |
+| -------------------------------------------- | --------: | --------: |
+| Generated Codex startup hook from PowerShell |  3,300 ms |  5,814 ms |
+| Empty PowerShell launch                      |    722 ms |  1,444 ms |
+| Empty Node launch                            |    187 ms |    241 ms |
+| Node plus hook dependencies                  |  1,837 ms |  2,750 ms |
+| Checkout inspection                          |    343 ms |    748 ms |
+| SQLite open and schema check                 |   4.37 ms |   9.40 ms |
+| Context event persistence                    |   8.03 ms |  25.12 ms |
+| Commit to IPC notice                         |    104 ms |    116 ms |
+| Indexed event retrieval                      |   0.85 ms |   1.72 ms |
+| Incremental selection, formatting, and offer |   4.10 ms |  18.09 ms |
+| Cursor acknowledgement                       |   0.35 ms |   0.88 ms |
+| Checkpoint selection and writes              |   7.59 ms |  40.07 ms |
 
 Before adding the dedicated wake signal, the same benchmark hit the Windows fallback deadline at 1,397 ms p50 and 1,411 ms p95. Startup measured 2,346 ms p50 in that earlier run. Phase 3 reported a 2,880 ms startup median. The 500 ms startup target remains open. PowerShell startup and Node module loading dominate this workload. The hook now batches Git inspection, skips known tool retries before launching Git, and loads storage only for accepted hook payloads. The Node daemon's idle working set measured approximately 167 MiB in one separate process sample.
 

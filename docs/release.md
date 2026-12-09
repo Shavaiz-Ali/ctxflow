@@ -25,13 +25,13 @@ The tarball includes the CLI, MCP server, hook worker, and the local runtime pac
 
 Build and verify the release binary on its target operating system, then pass `--native` to the staging script. That flag takes the local release build for the current platform and architecture and limits the package to that target. The installed CLI checks the packaged target, release version, length, and SHA-256 before starting it. Staging calls the executable's version probe and records the Git commit, Rust toolchain, and Cargo.lock digest in `native/<target>/build.json`. An archive checkout without Git metadata records a null commit. GitHub staging requires the checkout SHA to match the workflow. The package does not fetch native executables during runtime.
 
-| Target | Candidate layout |
-| --- | --- |
+| Target      | Candidate layout                      |
+| ----------- | ------------------------------------- |
 | Windows x64 | `native/win32-x64/ctxflow-daemon.exe` |
-| Linux x64 | `native/linux-x64/ctxflow-daemon` |
-| Linux ARM64 | `native/linux-arm64/ctxflow-daemon` |
-| macOS ARM64 | `native/darwin-arm64/ctxflow-daemon` |
-| macOS x64 | `native/darwin-x64/ctxflow-daemon` |
+| Linux x64   | `native/linux-x64/ctxflow-daemon`     |
+| Linux ARM64 | `native/linux-arm64/ctxflow-daemon`   |
+| macOS ARM64 | `native/darwin-arm64/ctxflow-daemon`  |
+| macOS x64   | `native/darwin-x64/ctxflow-daemon`    |
 
 These layouts are staging targets. Support depends on actually building and exercising the matching artifact. The CI matrix covers all five proposed targets and requires native interoperability and a packed installation on each. The packages use per-target tarballs with npm OS and CPU constraints. [Native CI and platform status](native-ci.md) A normal user of a verified native artifact does not need Cargo. Install the standard Microsoft C++ build tools and Windows SDK for a Windows source build.
 
