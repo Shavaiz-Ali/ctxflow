@@ -9,6 +9,7 @@ import {
   closeSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   watch,
@@ -433,19 +434,27 @@ export async function startDaemon(
       // An unavailable wake marker leaves bounded SQLite replay intact.
     }
     try {
-      watcher = watch(directory, { persistent: false }, (_event, filename) => {
-        if (
-          filename &&
-          filename !== "context.sqlite-wal" &&
-          filename !== "context.sqlite" &&
-          filename !== "sync.signal"
-        )
-          return;
-        debounce ??= setTimeout(() => {
-          debounce = undefined;
-          changes.emit("commit");
-        }, 35).unref();
-      });
+      // Windows can report a long filename for a watched 8.3 path alias.
+      const watchDirectory = isWindows
+        ? realpathSync.native(directory)
+        : directory;
+      watcher = watch(
+        watchDirectory,
+        { persistent: false },
+        (_event, filename) => {
+          if (
+            filename &&
+            filename !== "context.sqlite-wal" &&
+            filename !== "context.sqlite" &&
+            filename !== "sync.signal"
+          )
+            return;
+          debounce ??= setTimeout(() => {
+            debounce = undefined;
+            changes.emit("commit");
+          }, 35).unref();
+        },
+      );
       watcher.on("error", () => watcher?.close());
     } catch {
       // The bounded end-of-wait read recovers from unavailable wakeups.
