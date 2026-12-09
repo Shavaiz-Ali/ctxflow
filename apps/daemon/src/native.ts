@@ -294,6 +294,17 @@ export async function runNative(
   try {
     const [code] = await once(child, "exit");
     if (code !== 0) throw new Error("The native daemon exited with an error.");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (
+      process.platform === "win32" &&
+      (code === "EACCES" || code === "EPERM" || code === "UNKNOWN")
+    )
+      throw new Error(
+        "Windows could not start the native daemon. Check application-control logs or use ctxflow daemon start --node.",
+        { cause: error },
+      );
+    throw error;
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);

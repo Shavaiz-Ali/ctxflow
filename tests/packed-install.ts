@@ -101,8 +101,14 @@ try {
     printed.contents.includes(install.replaceAll("\\", "\\\\")),
     "Generated MCP command did not point to the installed package.",
   );
-  cli("connect", "--all", "--yes");
-  cli("capture", "enable");
+  check(
+    cli("setup", "--all", "--yes", "--capture").includes("Setup complete"),
+    "The packaged setup command did not connect both agents.",
+  );
+  check(
+    JSON.parse(cli("doctor", "--report")).ok,
+    "Packaged diagnostics did not pass.",
+  );
 
   const mcp = JSON.parse(readFileSync(join(project, ".mcp.json"), "utf8"))
     .mcpServers.ctxflow as {

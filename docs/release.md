@@ -44,3 +44,15 @@ For an authorized signed release, apply platform signing to the release binary b
 ## Profile a hook locally
 
 Set `CTXFLOW_HOOK_PROFILE=1` in the test process or run `node tests/bench-live.ts 5` after building. The opt-in profile writes structured durations and peak RSS to stderr. It contains no prompts, paths, evidence, or credentials. The benchmark distinguishes a fresh hook subprocess from the warm service path with modules and SQLite already open in one process.
+
+## Windows application control
+
+The package validates the executable digest and build manifest before launch. A Windows application-control policy can still block an unsigned executable. Check the Code Integrity operational log and use `ctxflow daemon stop` followed by `ctxflow daemon start --node` for a supported local fallback. The current Windows candidate has GitHub build provenance and lacks an Authenticode signature. Sign and timestamp the binary with an approved publisher identity before staging, then rerun the packed tests and regenerate checksums and attestations. [Microsoft App Control signing guidance](https://learn.microsoft.com/en-us/windows/security/threat-protection/windows-defender-application-control/use-code-signing-to-simplify-application-control-for-classic-windows-applications)
+
+## Future beta promotion
+
+Check that the intended publisher controls `@ctxflow` and can publish `@ctxflow/cli`. An anonymous E404 confirms the candidate is not publicly retrievable and provides no ownership evidence. Configure the npm trusted publisher for the exact repository, `release.yml` workflow and `npm-beta` environment. Add required reviewers and keep the `CTXFLOW_BETA_PUBLICATION` repository variable disabled until publication is authorized. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+
+Use a matching Cargo, workspace, and npm version. Create the corresponding version tag only after approval. Run the existing CI manually on that commit to produce attested platform artifacts. Dispatch **Prepare or publish beta** with the version tag, successful CI run ID, and publication disabled. It checks version and commit, verifies provenance and SHA-256, assembles a private universal tarball, and installs it for a Linux smoke test.
+
+After reviewing the dry run, use the protected environment and an explicit publication dispatch to promote the same candidate. The publish job uses npm OIDC, then creates a GitHub prerelease with the artifact and checksum. If npm succeeds and GitHub release creation fails, verify the published npm integrity first and recover the GitHub release separately.

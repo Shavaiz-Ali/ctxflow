@@ -1,5 +1,9 @@
 # Automatic context capture
 
+Hooks store filtered lifecycle metadata. They do not infer all decisions from a conversation. To leave a structured checkpoint, ask the agent to submit the current decision, constraint, blocker, or pending task through `ctxflow_capture_context`. Include a concise `sourceReference` such as an ADR, task identifier, or permitted file path, and choose project, branch, or session scope. Use `ctxflow_create_snapshot` after recording the evidence. Local MCP access and scope are governed by the project configuration and the host's approval.
+
+Reuse the same stable source reference when deliberately revising a decision or task in the same scope. Startup prefers the most recent entry in that series. Manual queries can still inspect the earlier evidence. Records from another checkout commit carry a historical marker. Their presence does not establish that the decision remains implemented.
+
 CtxFlow installs project hooks for Claude Code and Codex. With capture enabled, supported hooks record structured activity in the same local SQLite database used by the CLI and MCP. The next session on the same branch receives relevant saved evidence at the host's documented SessionStart point.
 
 ## Connect a project

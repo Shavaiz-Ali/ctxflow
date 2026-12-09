@@ -49,12 +49,12 @@ function rank(entry: ContextEntry): number {
   if (entry.category === "constraint") return 0;
   if (entry.category === "task" && entry.taskState === "pending") return 1;
   if (entry.category === "decision") return 2;
+  if (entry.category === "issue") return 3;
   if (
     entry.category === "progress" &&
     entry.capture?.verification === "observed"
   )
-    return 3;
-  if (entry.category === "issue") return 4;
+    return 4;
   return 5;
 }
 
@@ -159,26 +159,26 @@ function feedCandidates(tx: Repositories, receipt: HookReceipt) {
     pages.push(
       tx.entries.list(projectId, { branchId, limit: pageSize, offset: 0 }),
     );
-    // Fetch priority categories separately so noisy file activity cannot
-    // push the last recorded constraint off the general recency page.
-    for (const category of ["constraint", "task", "decision"] as const) {
-      for (const selection of [null, branchId]) {
-        pages.push(
-          tx.entries.list(projectId, {
-            branchId: selection,
-            includeShared: selection === null,
-            category,
-            limit: 32,
-            offset: 0,
-          }),
-        );
-      }
-    }
     const saved = tx.git.checkpoint(projectId, branchId);
     if (saved)
       pages.push(
         saved.evidence.flatMap((id) => tx.entries.get(projectId, id) ?? []),
       );
+  }
+  // Fetch priority categories separately so routine activity cannot push a
+  // constraint or blocker off the recency page, even without a Git branch.
+  for (const category of ["constraint", "task", "decision", "issue"] as const) {
+    for (const selection of branchId ? [null, branchId] : [null]) {
+      pages.push(
+        tx.entries.list(projectId, {
+          branchId: selection,
+          includeShared: selection === null,
+          category,
+          limit: 32,
+          offset: 0,
+        }),
+      );
+    }
   }
   const unique = new Map<string, ContextEntry>();
   for (const entry of pages.flat()) {
@@ -201,27 +201,39 @@ function startup(
   const filtering = performance.now();
   const candidates = entries.filter((entry) => safeText(entry.content));
   const references = new Set<string>();
+  const repeats = new Set<string>();
   const states = new Map<string, Set<string>>();
   const selected = candidates.filter((entry) => {
-    if (entry.category !== "task" || !entry.taskState) return true;
     const scope = JSON.stringify([
       entry.branchId,
       entry.scope === "session" ? entry.sessionId : null,
     ]);
     const reference = safeText(entry.sourceReference);
-    if (reference) {
-      const key = JSON.stringify([scope, reference]);
+    const normalized = entry.content.trim().replace(/\s+/g, " ").toLowerCase();
+    // A source reference is an explicit revision key for decisions and tasks
+    // within the same scope. Older rows remain available through CLI and MCP.
+    if (
+      reference &&
+      (entry.category === "decision" ||
+        (entry.category === "task" && entry.taskState))
+    ) {
+      const key = JSON.stringify([scope, entry.category, reference]);
       if (references.has(key)) return false;
       references.add(key);
-    } else {
-      const key = JSON.stringify([
-        scope,
-        entry.content.trim().replace(/\s+/g, " ").toLowerCase(),
-      ]);
+    } else if (entry.category === "task" && entry.taskState) {
+      const key = JSON.stringify([scope, normalized]);
       const status = states.get(key) ?? new Set<string>();
       status.add(entry.taskState);
       states.set(key, status);
     }
+    const repeat = JSON.stringify([
+      scope,
+      entry.category,
+      entry.taskState,
+      normalized,
+    ]);
+    if (repeats.has(repeat)) return false;
+    repeats.add(repeat);
     return true;
   });
   timing?.("contextFiltering", performance.now() - filtering);
@@ -242,7 +254,10 @@ function startup(
     Number(entry.sessionId === receipt.sessionId) * 2 +
     Number(!!receipt.commit && entry.commitShaAtEvent === receipt.commit);
   for (const entry of selected.sort(
-    (a, b) => rank(a) - rank(b) || affinity(b) - affinity(a),
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(a.branchId === null) - Number(b.branchId === null) ||
+      affinity(b) - affinity(a),
   )) {
     const title = safeText(entry.content) ?? "";
     const ref = safeText(entry.sourceReference);
@@ -268,6 +283,9 @@ function startup(
       commit: entry.commitShaAtEvent,
       source: safeText(entry.capture?.source ?? null) ?? "legacy",
       verification: entry.capture?.verification ?? "unknown",
+      ...(entry.commitShaAtEvent && entry.commitShaAtEvent !== receipt.commit
+        ? { checkoutEvidence: "historical" }
+        : {}),
       ...(ref ? { reference: excerpt(ref, 100) } : {}),
     };
     const available = budget - size - 215;

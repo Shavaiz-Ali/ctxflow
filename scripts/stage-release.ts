@@ -209,8 +209,23 @@ writeFileSync(
       name: "@ctxflow/cli",
       private: true,
       version: root.version,
-      description: "Local shared context for coding agents",
+      description:
+        "Local, Git-aware context continuity for Claude Code and Codex",
       license: "Apache-2.0",
+      repository: {
+        type: "git",
+        url: "git+https://github.com/Shavaiz-Ali/ctxflow.git",
+      },
+      homepage: "https://github.com/Shavaiz-Ali/ctxflow#readme",
+      bugs: { url: "https://github.com/Shavaiz-Ali/ctxflow/issues" },
+      keywords: [
+        "developer-tools",
+        "git",
+        "mcp",
+        "claude-code",
+        "codex",
+        "context",
+      ],
       type: "module",
       engines: root.engines,
       bin: {

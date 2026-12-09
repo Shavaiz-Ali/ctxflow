@@ -47,6 +47,8 @@ The unscoped npm name `ctxflow` is taken. This checkout uses the private workspa
 
 ## Connect Claude Code and Codex
 
+Run `ctxflow setup` to register the worktree, select agents, preview configuration changes, and decide whether to enable automatic capture. Use `ctxflow setup --all --yes --capture` when an automated setup has permission for both actions. [Quickstart](docs/quickstart.md)
+
 From the project you want to connect, run:
 
 ```sh
@@ -106,6 +108,8 @@ Rust and a platform C compiler are needed only for building the opt-in native da
 ## Privacy and contributing
 
 Project configuration lives in `.ctxflow/project.json`. The app data directory reported by `ctxflow status` contains SQLite and daemon files. CtxFlow uses local storage and IPC, with zero telemetry or cloud communication. An MCP host can pass returned context to its model provider under the host's own settings. See the [security model](docs/security.md) and [roadmap](docs/roadmap.md).
+
+Use `ctxflow branches`, `ctxflow records`, `ctxflow checkpoints`, and `ctxflow sessions` to inspect local activity. Use `ctxflow doctor --report` to generate redacted support information without uploading anything. [Quickstart and recovery](docs/quickstart.md)
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull request expectations.
 

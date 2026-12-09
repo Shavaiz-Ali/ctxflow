@@ -45,6 +45,10 @@ export function registerLiveCommands(program: Command) {
           console.log(
             `${line(project.name)} | ${sessions.length} observed sessions`,
           );
+          if (!sessions.length)
+            console.log(
+              "Approve the managed hooks, enable capture, and open a fresh agent session.",
+            );
           for (const session of sessions)
             console.log(
               `${session.sessionId} | ${session.provider} | ${line(session.branch ?? "detached/shared")} | ${line(session.worktree ?? "unavailable")} | ${session.state} | ${session.seenAt} | ${session.pending} pending | acknowledged ${session.lastAcknowledged}`,

@@ -11,7 +11,8 @@
   "scripts": {
     "build": "pnpm -r run build",
     "dev": "pnpm build && pnpm ctxflow daemon start",
-    "test": "pnpm build && vitest run",
+    "test": "pnpm build && vitest run --dir tests",
+    "evaluate:quality": "node tests/evaluate-quality.ts",
     "typecheck": "pnpm build && pnpm -r run typecheck && tsc -p tsconfig.tests.json",
     "lint": "biome check .",
     "format": "biome check --write .",

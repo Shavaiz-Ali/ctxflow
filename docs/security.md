@@ -18,6 +18,12 @@ A live watch requires the registered project and an active session lease. The da
 
 ## Storage and permissions
 
+`ctxflow status` locates SQLite. `ctxflow branches` shows Git histories and worktrees, `ctxflow sessions` shows leases and cursors, and `ctxflow sync conflicts` shows coordination warnings. `ctxflow context`, `ctxflow records`, `ctxflow checkpoints`, and `ctxflow resume` expose saved evidence and references in the current project.
+
+`ctxflow forget <entry-id>` requires explicit confirmation in the current project. It redacts the entry and appends a deletion event in one transaction. Snapshots, checkpoints, and handoffs retain their evidence IDs, while resolution omits the redacted entry. Event history may retain structural metadata. Existing exports, SQLite backups, WAL pages, and context already delivered to an agent can retain earlier content. This command provides logical removal from CtxFlow views, with no guarantee of physical erasure.
+
+`ctxflow doctor --report` prints an allowlisted JSON summary and never uploads it. Review it before putting it in a public issue. It contains technical environment fields, state categories, and aggregate counts. It excludes paths, project and session identifiers, environment values, provider configuration text, and stored context.
+
 | Platform | Default location                                                         |
 | -------- | ------------------------------------------------------------------------ |
 | Linux    | `$XDG_DATA_HOME/ctxflow` if absolute, otherwise `~/.local/share/ctxflow` |

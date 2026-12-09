@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import {
-  initializeProject,
   liveSessionList,
   type ProjectLocation,
   projectStatus,
@@ -30,7 +29,11 @@ import {
 import { verifySqlite } from "@ctxflow/storage";
 import { Command, CommanderError, Option } from "commander";
 import { registerContextCommands } from "./context.js";
-import { registerIntegrationCommands } from "./integrations.js";
+import { diagnosticReport } from "./diagnostics.js";
+import {
+  initializeAndDescribe,
+  registerIntegrationCommands,
+} from "./integrations.js";
 import { registerLiveCommands } from "./live.js";
 import { adapters } from "./providers.js";
 import { registerWorkflowCommands } from "./workflow.js";
@@ -198,22 +201,36 @@ export function createCli(version: string): Command {
     .command("init")
     .description("Initialize CtxFlow for the current project")
     .action(() => {
-      const project = initializeProject(process.cwd(), dataDirectory());
-      console.log(
-        `CtxFlow is ready for ${safeLine(project.name)}.\nPath: ${safeLine(project.rootPath)}\nID: ${project.id}\nRun ctxflow status to inspect your setup.`,
-      );
+      initializeAndDescribe();
     });
 
   program
     .command("status")
     .description("Show the local project and integrations")
-    .action(async () => {
+    .option("--json", "Print local project status as JSON")
+    .action(async ({ json }: { json?: boolean }) => {
       const project = resolveProject(process.cwd(), dataDirectory());
       const status = projectStatus(project, dataDirectory());
       const native = await nativeHealth(status.dataDirectory).catch(
         () => undefined,
       );
       const daemon = native ?? (await daemonHealth(status.dataDirectory));
+      if (json) {
+        const automation = automationDiagnostics(project, status.dataDirectory);
+        console.log(
+          JSON.stringify({
+            project: status.project,
+            registered: status.registered,
+            configuration: status.configuration,
+            database: { ...status.database, directory: status.dataDirectory },
+            runtime: native ? "rust" : daemon ? "node" : "offline",
+            capture: automation?.capture ?? null,
+            refreshPaused: automation?.paused ?? null,
+            pending: automation?.pending ?? null,
+          }),
+        );
+        return;
+      }
       console.log(
         `Project: ${safeLine(project.name)}\nRoot: ${safeLine(project.rootPath)}\nID: ${project.id}`,
       );
@@ -242,7 +259,15 @@ export function createCli(version: string): Command {
   program
     .command("doctor")
     .description("Check local requirements and configuration")
-    .action(async () => {
+    .option("--json", "Print machine-readable diagnostics")
+    .option("--report", "Print a redacted report suitable for sharing")
+    .action(async ({ json, report }: { json?: boolean; report?: boolean }) => {
+      if (json || report) {
+        const result = await diagnosticReport(version);
+        console.log(JSON.stringify(result, null, 2));
+        if (!result.ok) process.exitCode = 1;
+        return;
+      }
       const project = resolveProject(process.cwd(), dataDirectory());
       const directory = dataDirectory();
       const status = projectStatus(project, directory);
@@ -253,6 +278,10 @@ export function createCli(version: string): Command {
       }
 
       const nodeOk = supportedNode();
+      console.log(`[INFO] CtxFlow — ${version}`);
+      console.log(
+        `[INFO] Git — ${project.git ? `${project.git.linked ? "Linked worktree" : "Checkout"} · ${safeLine(status.project.branch ?? "detached or unborn")}` : "Non-Git directory"}.`,
+      );
       check(
         "Node.js",
         nodeOk,

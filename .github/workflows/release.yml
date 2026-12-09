@@ -1,0 +1,122 @@
+name: Prepare or publish beta
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag on the verified default-branch commit
+        required: true
+        type: string
+      verification_run:
+        description: Successful CI run with verified native provenance
+        required: true
+        type: string
+      publish:
+        description: Publish npm and GitHub beta after protected environment approval
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.repository == 'Shavaiz-Ali/ctxflow' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Verify version, CI result and native provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          VERIFIED_RUN: ${{ inputs.verification_run }}
+        shell: bash
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          [[ "$VERIFIED_RUN" =~ ^[0-9]+$ ]]
+          version="${RELEASE_TAG#v}"
+          test "$(node -p 'require("./package.json").version')" = "$version"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN")
+          jq -e --arg sha "$GITHUB_SHA" '
+            .status == "completed" and .conclusion == "success" and
+            .event == "workflow_dispatch" and .path == ".github/workflows/ci.yml" and
+            .head_sha == $sha' <<<"$run" >/dev/null
+          gh run download "$VERIFIED_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ctxflow-*' --dir "$RUNNER_TEMP/native"
+          for target in linux-x64 linux-arm64 darwin-arm64 darwin-x64 win32-x64; do
+            directory="$RUNNER_TEMP/native/ctxflow-$target"
+            (cd "$directory" && sha256sum --strict --check SHA256SUMS)
+            binary=ctxflow-daemon
+            if [[ "$target" == "win32-x64" ]]; then binary+=.exe; fi
+            for file in "$binary" "ctxflow-cli-$version.tgz"; do
+              gh attestation verify "$directory/$file" --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-digest "$GITHUB_SHA"
+            done
+          done
+          node scripts/assemble-beta.ts "$RUNNER_TEMP/native" "$RUNNER_TEMP/assembly" "$version" "$GITHUB_SHA"
+      - name: Install and exercise the assembled private candidate
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mkdir "$RUNNER_TEMP/beta"
+          (cd "$RUNNER_TEMP/assembly/candidate" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/beta")
+          archive="ctxflow-cli-${RELEASE_TAG#v}.tgz"
+          (cd "$RUNNER_TEMP/beta" && sha256sum "$archive" > SHA256SUMS)
+          npm install --global --prefix "$RUNNER_TEMP/beta-install" --ignore-scripts "$RUNNER_TEMP/beta/$archive"
+          "$RUNNER_TEMP/beta-install/bin/ctxflow" --version
+          node tests/packed-install.ts "$RUNNER_TEMP/beta-install" --native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepared-ctxflow-beta
+          path: ${{ runner.temp }}/beta
+          if-no-files-found: error
+
+  publish:
+    needs: prepare
+    if: inputs.publish && vars.CTXFLOW_BETA_PUBLICATION == 'enabled'
+    runs-on: ubuntu-24.04
+    environment: npm-beta
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: prepared-ctxflow-beta
+          path: prepared
+      - name: Publish the approved candidate using npm trusted publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          (cd prepared && sha256sum --strict --check SHA256SUMS)
+          archive="ctxflow-cli-${RELEASE_TAG#v}.tgz"
+          mkdir publish
+          tar -xzf "prepared/$archive" -C publish
+          # The prepared archive always stays private unless promotion is approved.
+          (cd publish/package && npm pkg delete private && npm pack --ignore-scripts --pack-destination ..)
+          (cd publish && sha256sum "$archive" > SHA256SUMS)
+          npm publish "publish/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag beta --provenance
+          gh release create "$RELEASE_TAG" "publish/$archive" publish/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "CtxFlow $RELEASE_TAG" \
+            --notes-file docs/beta-release-notes.md

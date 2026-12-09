@@ -75,11 +75,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - name: Verify live replay, provider hooks, MCP, and native IPC
-        run: pnpm exec vitest run --maxWorkers=1 --testTimeout=20000
+        run: pnpm exec vitest run --dir tests --maxWorkers=1 --testTimeout=20000
         env:
           CTXFLOW_REQUIRE_NATIVE: "1"
           CTXFLOW_TEST_DISTINCT_SID: ${{ runner.os == 'Windows' && '1' || '0' }}
           CTXFLOW_TEST_DISTINCT_UID: ${{ runner.os != 'Windows' && '1' || '0' }}
+      - name: Measure context quality against six deterministic scenarios
+        if: matrix.target == 'linux-x64' && matrix.node == 24
+        run: pnpm evaluate:quality
       - name: Build and test the packed native candidate
         if: matrix.package
         shell: pwsh

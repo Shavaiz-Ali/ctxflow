@@ -10,8 +10,10 @@ import {
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual, stripVTControlCharacters } from "node:util";
 import {
+  initializeProject,
+  projectStatus,
   removeContextEvidence,
   resolveProject,
   selectBranch,
@@ -59,6 +61,31 @@ type Options = {
   offset?: string;
   branch?: string;
 };
+
+const safeDisplay = (value: string) =>
+  stripVTControlCharacters(value).replace(/[\p{Cc}\p{Cf}]/gu, " ");
+
+export function initializeAndDescribe() {
+  const directory = dataDirectory();
+  initializeProject(process.cwd(), directory);
+  const project = resolveProject(process.cwd(), directory);
+  const status = projectStatus(project, directory);
+  console.log(`CtxFlow is ready for ${safeDisplay(project.name)}.`);
+  console.log(`Path: ${safeDisplay(project.rootPath)}\nID: ${project.id}`);
+  console.log(
+    `Local SQLite ready (schema ${status.database.schemaVersion ?? "unknown"}). ${project.git ? `Git worktree registered · ${safeDisplay(status.project.branch ?? "detached or unborn branch")}` : "Non-Git directory registered."}`,
+  );
+  for (const adapter of adapters) {
+    const info = adapter.inspect(project.workingPath);
+    console.log(
+      `${adapter.provider.displayName}: ${info.detected ? "detected" : "executable not detected"} · hooks and MCP supported`,
+    );
+  }
+  console.log(
+    "Next: ctxflow setup, or ctxflow connect --all, ctxflow capture enable, and ctxflow doctor.",
+  );
+  return project;
+}
 
 function object(value: unknown): JsonObject {
   if (value === null || typeof value !== "object" || Array.isArray(value))
@@ -269,8 +296,16 @@ function planIntegration(
   });
   const mcpFile = readFile(join(workspace, config.file));
   let plan: Plan;
-  if (old) plan = JSON.parse(old.plan) as Plan;
-  else {
+  if (old) {
+    plan = JSON.parse(old.plan) as Plan;
+    if (
+      install &&
+      !isDeepStrictEqual(plan.mcp, adapter.mcpEntry(config.contents))
+    )
+      throw new Error(
+        `The managed ${provider} configuration refers to a different installation. Run ctxflow disconnect ${provider}, then reconnect.`,
+      );
+  } else {
     const wantsToml = config.file.endsWith(".toml");
     const expected = object(adapter.mcpEntry(config.contents));
     let existing: unknown;
@@ -286,6 +321,41 @@ function planIntegration(
     const hookConfig = json(hookFile);
     const hookGroups =
       hookConfig.hooks === undefined ? {} : object(hookConfig.hooks);
+    // Without the original ownership record, never delete or duplicate a hook
+    // that already points to a CtxFlow worker.
+    const stale = Object.values(hookGroups).some(
+      (value) =>
+        Array.isArray(value) &&
+        value.some((group) => {
+          if (!group || typeof group !== "object") return false;
+          const hooks = Reflect.get(group, "hooks");
+          return (
+            Array.isArray(hooks) &&
+            hooks.some(
+              (hook) =>
+                hook &&
+                typeof hook === "object" &&
+                [
+                  Reflect.get(hook, "command"),
+                  Reflect.get(hook, "commandWindows"),
+                  Reflect.get(hook, "args"),
+                ]
+                  .flat()
+                  .some(
+                    (part) =>
+                      typeof part === "string" &&
+                      /[\\/]apps[\\/]cli[\\/]dist[\\/]hook\.js(?:$|['"\s])/i.test(
+                        part,
+                      ),
+                  ),
+            )
+          );
+        }),
+    );
+    if (stale)
+      throw new Error(
+        `An existing ${provider} hook points to CtxFlow without a managed installation record. Review the old CtxFlow hook before reconnecting.`,
+      );
     const groups = Object.fromEntries(
       Object.keys(adapter.hook.events).map((event) => [
         event,
@@ -360,7 +430,10 @@ export function control() {
   }
 }
 
-async function confirmed(yes: boolean | undefined) {
+async function confirmed(
+  yes: boolean | undefined,
+  message = "Apply these changes? [y/N] ",
+) {
   if (yes) return true;
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     console.log(
@@ -373,9 +446,7 @@ async function confirmed(yes: boolean | undefined) {
     output: process.stdout,
   });
   try {
-    return /^(?:y|yes)$/i.test(
-      (await prompt.question("Apply these changes? [y/N] ")).trim(),
-    );
+    return /^(?:y|yes)$/i.test((await prompt.question(message)).trim());
   } finally {
     prompt.close();
   }
@@ -436,6 +507,10 @@ async function changeIntegrations(
         console.log(`  Preserved: ${conflict}`);
       if (install && adapter.provider.id === "codex")
         console.log("  Review the project and its hooks in Codex with /hooks.");
+      if (install && adapter.provider.id === "claude-code")
+        console.log(
+          "  Review workspace trust and the project MCP server in Claude Code.",
+        );
       return [plan];
     });
     const changes = plans
@@ -445,8 +520,8 @@ async function changeIntegrations(
       !plans.length ||
       (install && !changes.length && plans.every((plan) => plan.row.ready))
     )
-      return;
-    if (!(await confirmed(options.yes))) return;
+      return true;
+    if (!(await confirmed(options.yes))) return false;
     if (install) {
       // Commit the reversible record first. A process interruption leaves
       // a pending installation that a later connect or disconnect can repair.
@@ -502,6 +577,7 @@ async function changeIntegrations(
         ? "Agent configuration installed. Use ctxflow capture enable to opt in."
         : "Integration disconnected from this worktree.",
     );
+    return true;
   } finally {
     store.close();
   }
@@ -542,7 +618,157 @@ function page(options: Options) {
   return { limit, offset };
 }
 
+export function integrationState({
+  directory,
+  store,
+  project,
+}: ReturnType<typeof control>) {
+  const recorded = store.hooks.installations(project.id, project.workingPath);
+  return {
+    projectId: project.id,
+    worktree: project.workingPath,
+    ...store.hooks.settings(project.id),
+    providers: adapters.map((adapter) => {
+      const row = recorded.find(
+        (item) => item.provider === adapter.provider.id,
+      );
+      let status = row ? (row.ready ? "connected" : "pending") : "disconnected";
+      if (row?.ready) {
+        try {
+          const check = planIntegration(
+            adapter,
+            project.workingPath,
+            project.id,
+            directory,
+            row,
+            true,
+          );
+          if (
+            check.conflicts.length ||
+            check.edits.some((edit) => edit.next !== edit.contents)
+          )
+            status = "changed";
+        } catch {
+          status = "changed";
+        }
+      }
+      return {
+        provider: adapter.provider.id,
+        status,
+        approval: row?.ready ? "review-in-provider" : "unconfigured",
+        host: adapter.inspect(project.workingPath),
+        events: Object.keys(adapter.hook.events),
+      };
+    }),
+  };
+}
+
 export function registerIntegrationCommands(program: Command) {
+  program
+    .command("setup")
+    .description("Set up this project and connect selected coding agents")
+    .option("--agent <provider>", "Select claude-code or codex")
+    .option("--all", "Select both providers")
+    .option(
+      "--yes",
+      "Approve the configuration preview for the selected providers",
+    )
+    .option("--capture", "Explicitly enable automatic capture after setup")
+    .action(
+      async (options: Options & { agent?: string; capture?: boolean }) => {
+        if (
+          (options.agent && !findAdapter(options.agent)) ||
+          (options.agent && options.all)
+        )
+          throw new Error(
+            "Choose --agent claude-code, --agent codex, or --all.",
+          );
+        const interactive =
+          process.stdin.isTTY && process.stdout.isTTY && !options.yes;
+        if (
+          (options.yes || options.capture) &&
+          !options.agent &&
+          !options.all &&
+          !interactive
+        )
+          throw new Error(
+            "Select a provider with --agent or --all before approving setup.",
+          );
+        console.log(
+          "CtxFlow restores saved project context across coding agents.",
+        );
+        console.log(
+          "SQLite stores context locally. Capture is opt-in and records filtered activity and explicitly submitted evidence.",
+        );
+        const project = initializeAndDescribe();
+        let choice = options.all ? "all" : options.agent;
+        if (!choice && interactive) {
+          const prompt = createInterface({
+            input: process.stdin,
+            output: process.stdout,
+          });
+          try {
+            choice = (
+              await prompt.question(
+                "Connect claude-code, codex, or all [skip]? ",
+              )
+            )
+              .trim()
+              .toLowerCase();
+          } finally {
+            prompt.close();
+          }
+          if (choice && choice !== "all" && !findAdapter(choice))
+            throw new Error("Choose claude-code, codex, or all.");
+        }
+        if (!choice) {
+          console.log(
+            "Project ready. Run ctxflow setup --agent <provider> or ctxflow setup --all to preview configuration.",
+          );
+          return;
+        }
+        const applied = await changeIntegrations(
+          choice === "all" ? undefined : choice,
+          { all: choice === "all", yes: options.yes === true },
+          true,
+        );
+        if (!applied) return;
+        const context = control();
+        let ready: boolean;
+        try {
+          const selected = integrationState(context).providers.filter(
+            (row) => choice === "all" || row.provider === choice,
+          );
+          ready = selected.every(
+            (row) =>
+              row.status === "connected" &&
+              row.host.configuration === "configured",
+          );
+          for (const row of selected)
+            console.log(
+              `${row.provider} — ${row.status}. Review approval in the agent.`,
+            );
+        } finally {
+          context.store.close();
+        }
+        if (!ready)
+          throw new Error(
+            "Review the preserved provider configuration, then run ctxflow integrations.",
+          );
+        if (
+          options.capture ||
+          (interactive &&
+            (await confirmed(
+              undefined,
+              "Enable automatic capture for this project? [y/N] ",
+            )))
+        )
+          captureSetting("enable");
+        console.log(
+          `Setup complete for ${safeDisplay(project.name)}. Run ctxflow doctor and open a fresh agent session after approving hooks.`,
+        );
+      },
+    );
   for (const action of ["connect", "disconnect"]) {
     program
       .command(`${action} [provider]`)
@@ -551,9 +777,9 @@ export function registerIntegrationCommands(program: Command) {
       .description(
         `${action === "connect" ? "Install" : "Remove"} managed project hooks and MCP configuration`,
       )
-      .action((provider: string | undefined, options: Options) =>
-        changeIntegrations(provider, options, action === "connect"),
-      );
+      .action(async (provider: string | undefined, options: Options) => {
+        await changeIntegrations(provider, options, action === "connect");
+      });
   }
 
   program
@@ -563,48 +789,7 @@ export function registerIntegrationCommands(program: Command) {
     .action((options: Options) => {
       const { directory, store, project } = control();
       try {
-        const recorded = store.hooks.installations(
-          project.id,
-          project.workingPath,
-        );
-        const result = {
-          projectId: project.id,
-          worktree: project.workingPath,
-          ...store.hooks.settings(project.id),
-          providers: adapters.map((adapter) => {
-            const row = recorded.find(
-              (item) => item.provider === adapter.provider.id,
-            );
-            let status = row
-              ? row.ready
-                ? "connected"
-                : "pending"
-              : "disconnected";
-            if (row?.ready) {
-              try {
-                const check = planIntegration(
-                  adapter,
-                  project.workingPath,
-                  project.id,
-                  directory,
-                  row,
-                  true,
-                );
-                if (check.edits.some((edit) => edit.next !== edit.contents))
-                  status = "changed";
-              } catch {
-                status = "changed";
-              }
-            }
-            return {
-              provider: adapter.provider.id,
-              status,
-              approval: row?.ready ? "review-in-provider" : "unconfigured",
-              host: adapter.inspect(project.workingPath),
-              events: Object.keys(adapter.hook.events),
-            };
-          }),
-        };
+        const result = integrationState({ directory, store, project });
         if (options.json) console.log(JSON.stringify(result));
         else {
           console.log(
@@ -675,9 +860,16 @@ export function registerIntegrationCommands(program: Command) {
               : branch
                 ? store.hooks.checkpoints(project.id, branch.id, limit, offset)
                 : [];
-          console.log(
-            JSON.stringify(records, null, options.json ? undefined : 2),
-          );
+          if (!records.length && !options.json)
+            console.log(
+              name === "records"
+                ? "No matching capture records. Check ctxflow integrations and open an approved agent session."
+                : "No matching checkpoints. A checkpoint requires activity on a tracked Git branch.",
+            );
+          else
+            console.log(
+              JSON.stringify(records, null, options.json ? undefined : 2),
+            );
         } finally {
           store.close();
         }
@@ -699,7 +891,7 @@ export function registerIntegrationCommands(program: Command) {
             "No visible context entry with that ID in this project.",
           );
         console.log(
-          `Remove evidence ${entryId} from this project. Snapshots and checkpoints retain its ID.`,
+          `Remove evidence ${entryId} from this project. Snapshots, checkpoints and event history retain references. Existing exports and backups can still contain the text.`,
         );
         if (!(await confirmed(options.yes))) return;
         if (!removeContextEvidence(store, project.id, entryId))
