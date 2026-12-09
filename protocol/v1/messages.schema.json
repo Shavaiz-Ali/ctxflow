@@ -1,0 +1,454 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CtxFlow local IPC v1",
+  "$defs": {
+    "Identifier": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "HealthRequest": {
+      "const": "health"
+    },
+    "ProjectReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId"],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      }
+    },
+    "SessionRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "sessionId"],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Identifier"
+        }
+      }
+    },
+    "ContextEventNotification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "eventId", "eventType"],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "eventId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "eventType": {
+          "enum": [
+            "project.registered",
+            "session.started",
+            "session.ended",
+            "context.created",
+            "context.updated",
+            "context.deleted",
+            "snapshot.created",
+            "handoff.created"
+          ]
+        }
+      }
+    },
+    "SubscriptionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "after"],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "DaemonStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pid",
+        "schemaVersion",
+        "eventSequence",
+        "activeSessions",
+        "gitChanges"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "eventSequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "activeSessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "gitChanges": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "ProtocolError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "invalid_request",
+            "unsupported_version",
+            "not_found",
+            "unavailable",
+            "not_supported"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "HealthResponse": {
+      "$ref": "#/$defs/DaemonStatus"
+    },
+    "Request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "negotiate"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "health"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "shutdown"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "registerSession"
+            },
+            "params": {
+              "$ref": "#/$defs/SessionRegistration"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "unregisterSession"
+            },
+            "params": {
+              "$ref": "#/$defs/SessionRegistration"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "notifyEvent"
+            },
+            "params": {
+              "$ref": "#/$defs/ContextEventNotification"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "subscribe"
+            },
+            "params": {
+              "$ref": "#/$defs/SubscriptionRequest"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "watchContext"
+            },
+            "params": {
+              "$ref": "#/$defs/WatchParams"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "method", "params"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "$ref": "#/$defs/Identifier"
+            },
+            "method": {
+              "const": "liveStatus"
+            },
+            "params": {
+              "$ref": "#/$defs/ProjectReference"
+            }
+          }
+        }
+      ]
+    },
+    "Response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "result"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Identifier"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "result": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/HealthResponse"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["accepted"],
+                  "properties": {
+                    "accepted": {
+                      "const": true
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["versions"],
+                  "properties": {
+                    "versions": {
+                      "const": [1]
+                    }
+                  }
+                },
+                {
+                  "$ref": "#/$defs/WatchResult"
+                },
+                {
+                  "$ref": "#/$defs/LiveStatus"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "id", "error"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Identifier"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "error": {
+              "$ref": "#/$defs/ProtocolError"
+            }
+          }
+        }
+      ]
+    },
+    "WatchParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "sessionId", "after"],
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "Notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sequence", "kind"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "kind": {
+          "enum": ["context.created", "context.updated", "context.deleted"]
+        }
+      }
+    },
+    "WatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["events", "gap"],
+      "properties": {
+        "events": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/Notice"
+          }
+        },
+        "gap": {
+          "type": "boolean"
+        }
+      }
+    },
+    "LiveStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subscriptions"],
+      "properties": {
+        "subscriptions": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Request"
+    },
+    {
+      "$ref": "#/$defs/Response"
+    }
+  ]
+}

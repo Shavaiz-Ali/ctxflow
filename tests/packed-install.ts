@@ -1,0 +1,302 @@
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { daemonHealth, nativeHealth } from "@ctxflow/daemon";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
+const prefix = process.argv[2];
+if (!prefix)
+  throw new Error("Supply the prefix of the isolated npm global installation.");
+const destination = resolve(prefix);
+const install = realpathSync.native(
+  join(
+    destination,
+    ...(process.platform === "win32" ? [] : ["lib"]),
+    "node_modules",
+    "@ctxflow",
+    "cli",
+  ),
+);
+const shim = join(
+  destination,
+  ...(process.platform === "win32" ? ["ctxflow.cmd"] : ["bin", "ctxflow"]),
+);
+if (!existsSync(shim))
+  throw new Error("npm did not install the ctxflow command.");
+const bin = join(install, "apps", "cli", "dist", "bin.js");
+const root = realpathSync.native(tmpdir());
+const base = realpathSync.native(
+  mkdtempSync(join(root, "ctxflow-packed-test-")),
+);
+const project = join(base, "disposable-project");
+const data = join(base, "data");
+const env: NodeJS.ProcessEnv = { ...process.env, CTXFLOW_DATA_DIR: data };
+delete env.CTXFLOW_DAEMON_BIN;
+const marker = "Use the durable packed install marker";
+let client: Client | undefined;
+
+function check(value: unknown, message: string): asserts value {
+  if (!value) throw new Error(message);
+}
+function run(command: string, args: string[], input?: string) {
+  const result = spawnSync(command, args, {
+    cwd: project,
+    env,
+    input,
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 20000,
+  });
+  check(
+    result.status === 0,
+    result.stderr || result.error?.message || "Packed process failed.",
+  );
+  return result.stdout;
+}
+const cli = (...args: string[]) => run(process.execPath, [bin, ...args]);
+
+try {
+  mkdirSync(project);
+  run("git", ["init", "--quiet", "-b", "main"]);
+  run("git", [
+    "-c",
+    "user.name=CtxFlow smoke",
+    "-c",
+    "user.email=smoke@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "--quiet",
+    "--allow-empty",
+    "-m",
+    "fixture",
+  ]);
+  check(
+    /^\d+\.\d+\.\d+/.test(cli("--version")),
+    "Packed CLI version is missing.",
+  );
+  cli("init");
+  check(
+    existsSync(join(data, "context.sqlite")),
+    "Packed CLI did not create SQLite.",
+  );
+  cli("doctor");
+  const printed = JSON.parse(
+    cli("agent", "config", "claude-code", "--json"),
+  ) as { contents: string };
+  check(
+    printed.contents.includes(install.replaceAll("\\", "\\\\")),
+    "Generated MCP command did not point to the installed package.",
+  );
+  cli("connect", "--all", "--yes");
+  cli("capture", "enable");
+
+  const mcp = JSON.parse(readFileSync(join(project, ".mcp.json"), "utf8"))
+    .mcpServers.ctxflow as {
+    command: string;
+    args: string[];
+    env: Record<string, string>;
+  };
+  client = new Client({ name: "packed-install-smoke", version: "1" });
+  await client.connect(new StdioClientTransport({ ...mcp, stderr: "pipe" }));
+  const saved = await client.callTool({
+    name: "ctxflow_capture_context",
+    arguments: { category: "decision", content: marker, scope: "branch" },
+  });
+  check(!saved.isError, "Packed MCP could not save context.");
+  const settings = JSON.parse(
+    readFileSync(join(project, ".claude", "settings.local.json"), "utf8"),
+  ).hooks as Record<string, { hooks: { command: string; args: string[] }[] }[]>;
+  const sessionId = randomUUID();
+  function hook(event: string, fields: Record<string, unknown> = {}) {
+    const handler = settings[event]?.[0]?.hooks[0];
+    check(handler, "Packed agent hook command was missing.");
+    return run(
+      handler.command,
+      handler.args,
+      JSON.stringify({
+        hook_event_name: event,
+        cwd: project,
+        session_id: sessionId,
+        ...fields,
+      }),
+    );
+  }
+  check(
+    hook("SessionStart", { source: "startup" }).includes(marker),
+    "Packed startup did not restore MCP evidence.",
+  );
+  hook("PostToolUse", {
+    tool_name: "Edit",
+    tool_use_id: "packed-edit",
+    tool_input: { file_path: "src/example.ts" },
+  });
+  check(
+    cli("records", "--json").includes("src/example.ts"),
+    "Packed automatic capture did not persist a tool observation.",
+  );
+  check(
+    cli("integrations", "--json").includes("connected"),
+    "Packed integration did not report its managed configuration.",
+  );
+  // Inspect delivery through the installed CLI before and after cycling the
+  // daemon. Session identity and cursor state belong to the durable store.
+  const sessionsBefore = JSON.parse(cli("sessions", "--json")) as {
+    projectId: string;
+    sessions: { sessionId: string; lastAcknowledged: number }[];
+  };
+  const session = sessionsBefore.sessions[0];
+  check(
+    session && session.lastAcknowledged > 0,
+    "Packed startup did not advance a session cursor.",
+  );
+  const { sessionId: persistedSessionId, lastAcknowledged } = session;
+  await client.close();
+  client = undefined;
+
+  // Each runtime starts from the same populated database. Use the actual
+  // installed command to stop it so packaging also covers the control path.
+  async function cycle(native: boolean) {
+    const flags = native ? ["--native"] : [];
+    const child = spawn(process.execPath, [bin, "daemon", "start", ...flags], {
+      cwd: project,
+      env,
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    const closed = once(child, "close");
+    void closed.catch(() => undefined);
+    try {
+      const readHealth = native ? nativeHealth : daemonHealth;
+      const deadline = Date.now() + 15_000;
+      let ready = false;
+      while (Date.now() < deadline && child.exitCode === null) {
+        const status = await readHealth(data).catch(() => undefined);
+        if (status?.schemaVersion) {
+          ready = true;
+          break;
+        }
+        await setTimeout(100);
+      }
+      check(ready, "The installed daemon did not respond.");
+      check(
+        cli("doctor").includes(
+          native ? "Daemon — Rust" : "Daemon — Node compatibility",
+        ),
+        "Diagnostics did not report the running daemon.",
+      );
+      const sync = JSON.parse(cli("sync", "status", "--json")) as {
+        projectId: string;
+        daemon: string;
+        runtime: string | null;
+      };
+      check(
+        sync.projectId === sessionsBefore.projectId &&
+          sync.daemon === "online" &&
+          sync.runtime === (native ? "rust" : "node"),
+        "Packed sync status did not identify the active runtime.",
+      );
+      cli("daemon", "stop", ...flags);
+      const [code] = await closed;
+      check(code === 0, "The installed daemon failed to stop.");
+      check(
+        cli("context", "--json").includes(marker),
+        "Changing daemon runtimes lost saved evidence.",
+      );
+      const sessionsAfter = JSON.parse(
+        cli("sessions", "--json"),
+      ) as typeof sessionsBefore;
+      const restored = sessionsAfter.sessions.find(
+        (row) => row.sessionId === persistedSessionId,
+      );
+      check(
+        sessionsAfter.projectId === sessionsBefore.projectId &&
+          restored?.lastAcknowledged === lastAcknowledged,
+        "Changing daemon runtimes altered the project, session or delivery cursor.",
+      );
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+      await closed;
+    }
+  }
+
+  await cycle(false);
+  if (process.argv.includes("--native")) {
+    const filename =
+      process.platform === "win32" ? "ctxflow-daemon.exe" : "ctxflow-daemon";
+    check(
+      existsSync(
+        join(
+          install,
+          "native",
+          `${process.platform}-${process.arch}`,
+          filename,
+        ),
+      ),
+      "The installed native binary is missing.",
+    );
+    await cycle(true);
+    const manifest = join(
+      install,
+      "native",
+      `${process.platform}-${process.arch}`,
+      "build.json",
+    );
+    const original = readFileSync(manifest, "utf8");
+    try {
+      const altered = { ...JSON.parse(original), sha256: "0".repeat(64) };
+      writeFileSync(manifest, JSON.stringify(altered));
+      const rejected = spawnSync(
+        process.execPath,
+        [bin, "daemon", "start", "--native"],
+        {
+          cwd: project,
+          env,
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 10000,
+        },
+      );
+      check(
+        rejected.status === 1 &&
+          rejected.stderr.includes("checksum validation"),
+        "The CLI did not reject a mismatched native digest.",
+      );
+      // A failed explicit Rust start must let the user start Node via the
+      // normal command and continue using the same persisted data.
+      await cycle(false);
+    } finally {
+      writeFileSync(manifest, original);
+    }
+  }
+  cli("disconnect", "--all", "--yes");
+  check(
+    cli("context", "--json").includes(marker),
+    "Disconnect removed saved evidence.",
+  );
+  console.log(
+    "Packed CLI, MCP, hook capture, restoration, and disconnect passed.",
+  );
+} finally {
+  await client?.close();
+  if (dirname(base) === root)
+    rmSync(base, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
+}

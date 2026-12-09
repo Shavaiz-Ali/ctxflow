@@ -1,0 +1,53 @@
+# Architecture
+
+The native and Node coordination runtimes share a single-instance lock and SQLite data store. The CLI validates matching native build metadata before an explicit Rust launch. [Native verification and release gates](native-ci.md)
+
+## Phase 5 entry points
+
+The hot hook launcher imports only lifecycle decoding and path validation. Accepted payloads load a separate compiled runtime bundle with the storage and context engine. SQLite's native addon and shared schema library remain external. Timing-only diagnostics are opt-in. TypeScript and Drizzle still own context writes and schema changes.
+
+## Runtime boundaries
+
+The TypeScript CLI and MCP server resolve project identity, run migrations, and read or write durable context through the existing core, storage, context-engine, and sync packages. Agent adapters retain project configuration and executable detection. CLI inspection and MCP reads work without an active daemon.
+
+The Rust daemon uses Tokio for local IPC and limits connection count, message size, and request duration. It coordinates multiple projects and tracks live sessions in memory. Rust reads the SQLite schema version, event position, and registered records. TypeScript and Drizzle remain the sole owner of schema migrations and durable writes. The shared legacy daemon lock excludes concurrent native and Node instances in the same installation data directory.
+
+The `ctxflow-ipc` crate and TypeScript IPC client implement the [v1 JSON contract](../protocol/v1/README.md). Windows uses a current-user named pipe with remote clients rejected. Unix uses a private socket and peer credentials. Rust is used for the background process and native transport controls. TypeScript retains the existing application services. The Node runtime remains the default while native parity is being verified.
+
+## Project, branch, and worktree identity
+
+Read-only Git plumbing resolves the repository root, common directory, worktree metadata, attached branch, and HEAD commit. The canonical common directory ties linked worktrees to one UUID. Independent clones have different common directories, regardless of remote URL. A Phase 1 registration keyed by path keeps its UUID when confidently matched. Multiple matching UUIDs stop association without merging or deleting either registration. Back up the data directory and list the UUIDs and root paths in `projects` before resolving such ambiguity. Existing histories can be read by UUID through the storage API while the repository association remains unresolved.
+
+A worktree has its own UUID, Git metadata directory, path, branch, commit, and observation time. A branch also has its own UUID. Checkout and commit changes update observations. If an observed local ref disappears, history remains archived. Ref recreation after observed deletion gets a new tracked ID. Renames without a trustworthy continuity signal preserve the original branch history and track the new ref separately. A delete-and-recreate with no intermediate observation cannot be distinguished reliably from movement of the same ref. Moving a primary checkout with a different common path requires identity review. Detached HEAD has no current branch ID.
+
+## SQLite and attribution
+
+The Phase 1 database migrates in place via the original append-only TypeScript migration runner. Schema v2 adds the common directory, branches, worktrees, branch checkpoints, starting branch and activity metadata on sessions, and event and entry attribution. Project IDs, record IDs, timestamps, sequence numbers, and existing snapshots survive. Historic branch and worktree columns remain null where earlier records lacked metadata.
+
+An agent session keeps its starting branch and worktree. Explicit capture re-inspects Git and records the checkout and observed HEAD for each event. The commit identifies the base observed at capture time. An attributed entry may describe uncommitted work. Project-scoped data is shared explicitly, branch scope is isolated, and session scope keeps the session and event-level branch. Legacy entries with null scope retain their historical status.
+
+## Checkpoints and reads
+
+A branch capture writes the context entry, its typed event, session activity, and a branch checkpoint in one SQLite transaction. Checkpoints hold the branch and project IDs, creation time, observed HEAD, last included event sequence, and ordered IDs for up to 200 recent branch entries. Sources stay addressable. The renderer uses explicit recorded task states and displays unknown task information as unavailable. Agent statements remain reported observations, and a Git HEAD observation verifies only which commit was checked out.
+
+CLI commands default to the current branch and shared entries. A detached or untracked checkout defaults to shared entries. Explicit branch selection and session history apply branch filters and report when the session has activity elsewhere. MCP resolves the current checkout again for each context query, with explicit cross-branch selection available. Both interfaces expose attribution and avoid Git mutations.
+
+## Phase 2 artifacts
+
+Schema v3 appends capture provenance, snapshot details, and handoff branch and provider metadata to the existing tables. It allows a nullable source session for manual handoffs. Migration preserves record IDs, earlier evidence, and event ordering. The CLI and MCP use the same context workflow service. Each write is checked against the canonical worktree and logical project, and the MCP server binds both at startup.
+
+Captures append reported evidence and a linked event. An explicit branch override saves the checkout branch and commit separately from the target branch. Duplicate submissions with the same attribution and text reuse the original record. Snapshots store ordered entry IDs, source event ranges, a branch and commit observation, and last recorded activity. Handoff creation saves the snapshot and handoff together within one transaction. Provider metadata is independent of project and branch identity. Resume is read-only. It combines the selected branch's context and checkpoint with an exact or latest relevant handoff.
+
+Snapshot and handoff output projects stored evidence into bounded sections. Explicit pending and completed states remain reports. Git reachability compares the saved source commit with the current checkout using local objects, and working-tree verification remains unknown.
+
+## Phase 3 automatic capture
+
+Schema v4 adds project capture settings, reversible integration records, normalized hook receipts, and source metadata for automatic checkpoints. The TypeScript hook worker validates its installation against the current worktree and checks consent before using the same SQLite transaction path as explicit capture. Narrow Git observations attribute each receipt without reconciling unrelated refs. Receipt rows preserve the observed time separately from receipt order.
+
+Setup stores a pending integration record before applying project file changes. Hook execution becomes active only after the installation finishes and project capture is enabled. Provider payload adapters pass bounded, structured facts to the worker. A synchronous startup hook returns prioritized evidence through the provider's documented context field, with a strict local output cap. The worker runs independently of the daemon.
+
+## Live coordination
+
+The TypeScript `BranchContext` API provides `startSession`, `capture`, and `endSession` for integration through supported agent interfaces. The daemon verifies IPC registration and event notifications against committed records. Schema v5 records live observations, branch-scoped acknowledgement cursors, project pause and lease settings, and warning acknowledgements. The SQLite writer pulses a bounded wake file after its outermost successful context transaction. The daemon wakes scoped IPC subscribers and returns event references. A final indexed read handles missed wakeups. The current lease supplies project, branch, and worktree scope. SQLite remains the durable source for offline capture, replay, and refresh.
+
+Both adapters refresh at UserPromptSubmit. A refresh stages an offer and advances the cursor after the local hook writer confirms output. MCP and CLI clients acknowledge offers explicitly. The live replay horizon bounds automatic work while preserving older evidence for explicit history reads. The optional watcher is a bounded signal for changes to one registered worktree's HEAD. It ingests no file content.

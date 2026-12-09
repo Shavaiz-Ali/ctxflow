@@ -1,0 +1,36 @@
+{
+  "name": "ctxflow-workspace",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "^24.14.0 || ^26.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm build && pnpm ctxflow daemon start",
+    "test": "pnpm build && vitest run",
+    "typecheck": "pnpm build && pnpm -r run typecheck && tsc -p tsconfig.tests.json",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "ctxflow": "node apps/cli/dist/bin.js",
+    "mcp": "node packages/mcp-server/dist/bin.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@ctxflow/adapter-claude-code": "workspace:*",
+    "@ctxflow/adapter-codex": "workspace:*",
+    "@ctxflow/context-engine": "workspace:*",
+    "@ctxflow/core": "workspace:*",
+    "@ctxflow/daemon": "workspace:*",
+    "@ctxflow/storage": "workspace:*",
+    "@ctxflow/sync": "workspace:*",
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "rolldown": "1.3.4",
+    "typescript": "^6.0.0",
+    "vitest": "^4.0.0"
+  }
+}

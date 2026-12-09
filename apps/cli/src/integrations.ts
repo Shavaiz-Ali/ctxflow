@@ -1,0 +1,712 @@
+import { randomUUID } from "node:crypto";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import {
+  removeContextEvidence,
+  resolveProject,
+  selectBranch,
+} from "@ctxflow/context-engine";
+import {
+  type AgentAdapter,
+  dataDirectory,
+  id,
+  isFsError,
+  statIfPresent,
+} from "@ctxflow/core";
+import {
+  databaseFile,
+  type ManagedIntegration,
+  openStorage,
+} from "@ctxflow/storage";
+import type { Command } from "commander";
+import { adapters, findAdapter } from "./providers.js";
+
+type JsonObject = Record<string, unknown>;
+type FileState = { path: string; contents: string | null; mode: number };
+type Edit = FileState & { next: string | null };
+type Plan = {
+  groups: Record<string, JsonObject>;
+  hookExisted: boolean;
+  mcpExisted: boolean;
+  hookContainer: boolean;
+  emptyGroups: string[];
+  mcpContainer: boolean;
+  mcp: JsonObject;
+  ownsMcp: boolean;
+  tomlBlock: string | null;
+};
+type Integration = {
+  adapter: AgentAdapter;
+  row: ManagedIntegration;
+  edits: Edit[];
+  conflicts: string[];
+};
+type Options = {
+  yes?: boolean;
+  json?: boolean;
+  all?: boolean;
+  limit?: string;
+  offset?: string;
+  branch?: string;
+};
+
+function object(value: unknown): JsonObject {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Expected an object in the agent configuration.");
+  return value as JsonObject;
+}
+
+function optionalStat(file: string) {
+  try {
+    return lstatSync(file);
+  } catch (error) {
+    if (!isFsError(error, "ENOENT")) throw error;
+  }
+}
+
+function readFile(path: string): FileState {
+  // Provider paths are fixed and at most one directory below the canonical
+  // worktree. Refuse links and non-regular config before reading or writing.
+  const parent = optionalStat(dirname(path));
+  if (parent && !parent.isDirectory())
+    throw new Error(`Expected a real directory for ${dirname(path)}.`);
+  const info = optionalStat(path);
+  if (!info) return { path, contents: null, mode: 0o600 };
+  if (!info.isFile() || info.size > 1024 * 1024)
+    throw new Error(
+      `Expected a regular configuration file under 1 MiB at ${path}.`,
+    );
+  return {
+    path,
+    contents: readFileSync(path, "utf8"),
+    mode: info.mode & 0o777,
+  };
+}
+
+function json(file: FileState) {
+  try {
+    return file.contents === null ? {} : object(JSON.parse(file.contents));
+  } catch {
+    throw new Error(`Invalid JSON configuration at ${file.path}.`);
+  }
+}
+
+function jsonEdit(
+  file: FileState,
+  value: JsonObject,
+  changed: boolean,
+  originallyPresent: boolean,
+): Edit {
+  const next = !changed
+    ? file.contents
+    : Object.keys(value).length || originallyPresent
+      ? JSON.stringify(value, null, 2) + "\n"
+      : null;
+  return { ...file, next };
+}
+
+function hookEdit(
+  file: FileState,
+  plan: Plan,
+  install: boolean,
+  conflicts: string[],
+): Edit {
+  const root = json(file);
+  const hooks = root.hooks === undefined ? {} : object(root.hooks);
+  let changed = false;
+  for (const [event, group] of Object.entries(plan.groups)) {
+    const groups = hooks[event] ?? [];
+    if (!Array.isArray(groups))
+      throw new Error(`Invalid hook groups for ${event} in ${file.path}.`);
+    const expected = (group.hooks as unknown[])[0];
+    const matching = groups.findIndex(
+      (candidate) =>
+        candidate &&
+        typeof candidate === "object" &&
+        Array.isArray(candidate.hooks) &&
+        candidate.hooks.some((item: unknown) =>
+          isDeepStrictEqual(item, expected),
+        ),
+    );
+    if (install && matching < 0) {
+      hooks[event] = [...groups, group];
+      changed = true;
+    } else if (!install && matching >= 0) {
+      const updated = [...groups];
+      const key = groups[matching];
+      const commands = (key.hooks as unknown[]).filter(
+        (item) => !isDeepStrictEqual(item, expected),
+      );
+      if (isDeepStrictEqual(key, group)) updated.splice(matching, 1);
+      else updated[matching] = { ...key, hooks: commands };
+      if (updated.length || plan.emptyGroups.includes(event))
+        hooks[event] = updated;
+      else delete hooks[event];
+      changed = true;
+    } else if (!install && file.contents !== null)
+      conflicts.push(`${event} hook was missing or edited`);
+  }
+  if (Object.keys(hooks).length || plan.hookContainer) root.hooks = hooks;
+  else delete root.hooks;
+  return jsonEdit(file, root, changed, plan.hookExisted);
+}
+
+function mcpEdit(
+  file: FileState,
+  adapter: AgentAdapter,
+  plan: Plan,
+  install: boolean,
+  conflicts: string[],
+): Edit {
+  if (!install && !plan.ownsMcp) return { ...file, next: file.contents };
+  let existing: unknown;
+  try {
+    existing = adapter.mcpEntry(file.contents ?? (plan.tomlBlock ? "" : "{}"));
+  } catch {
+    throw new Error(`Invalid MCP configuration at ${file.path}.`);
+  }
+  if (
+    install &&
+    existing !== undefined &&
+    !isDeepStrictEqual(existing, plan.mcp)
+  )
+    throw new Error(
+      `The ctxflow MCP server already has different settings in ${file.path}.`,
+    );
+  if (install && !plan.ownsMcp) {
+    if (existing === undefined)
+      throw new Error(
+        `The previously configured ctxflow MCP server is missing from ${file.path}. Disconnect and reconnect to install it.`,
+      );
+    return { ...file, next: file.contents };
+  }
+  if (!install && !isDeepStrictEqual(existing, plan.mcp)) {
+    if (existing !== undefined) conflicts.push("ctxflow MCP server was edited");
+    return { ...file, next: file.contents };
+  }
+  if (plan.tomlBlock) {
+    const raw = file.contents ?? "";
+    if (install) {
+      if (existing !== undefined) return { ...file, next: file.contents };
+      const next = raw + plan.tomlBlock;
+      try {
+        if (!isDeepStrictEqual(adapter.mcpEntry(next), plan.mcp))
+          throw new Error("MCP configuration mismatch.");
+      } catch {
+        throw new Error(
+          `The existing TOML structure in ${file.path} cannot accept the managed ctxflow server.`,
+        );
+      }
+      return { ...file, next };
+    }
+    if (!raw.includes(plan.tomlBlock)) {
+      conflicts.push("ctxflow MCP block was edited");
+      return { ...file, next: file.contents };
+    }
+    const next = raw.replace(plan.tomlBlock, "");
+    return { ...file, next: next || (plan.mcpExisted ? "" : null) };
+  }
+  const root = json(file);
+  const servers = root.mcpServers === undefined ? {} : object(root.mcpServers);
+  if (install) servers.ctxflow = plan.mcp;
+  else delete servers.ctxflow;
+  if (Object.keys(servers).length || plan.mcpContainer)
+    root.mcpServers = servers;
+  else delete root.mcpServers;
+  return jsonEdit(
+    file,
+    root,
+    install ? existing === undefined : true,
+    plan.mcpExisted,
+  );
+}
+
+function apply(path: string, contents: string | null, mode: number) {
+  if (contents === null) {
+    rmSync(path);
+    return;
+  }
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const temporary = join(dirname(path), `.ctxflow-${randomUUID()}.tmp`);
+  try {
+    writeFileSync(temporary, contents, { flag: "wx", mode });
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+const hookScript = fileURLToPath(new URL("./hook.js", import.meta.url));
+const serverScript = fileURLToPath(
+  new URL("../../../packages/mcp-server/dist/bin.js", import.meta.url),
+);
+
+function planIntegration(
+  adapter: AgentAdapter,
+  workspace: string,
+  projectId: string,
+  directory: string,
+  old: ManagedIntegration | undefined,
+  install: boolean,
+): Integration {
+  const provider = adapter.provider.id;
+  const installId = old?.id ?? randomUUID();
+  const hookFile = readFile(join(workspace, ...adapter.hook.file));
+  const config = adapter.mcpConfiguration({
+    command: process.execPath,
+    args: [serverScript, "--project", workspace, "--provider", provider],
+    env: { CTXFLOW_DATA_DIR: directory },
+  });
+  const mcpFile = readFile(join(workspace, config.file));
+  let plan: Plan;
+  if (old) plan = JSON.parse(old.plan) as Plan;
+  else {
+    const wantsToml = config.file.endsWith(".toml");
+    const expected = object(adapter.mcpEntry(config.contents));
+    let existing: unknown;
+    try {
+      existing = adapter.mcpEntry(mcpFile.contents ?? (wantsToml ? "" : "{}"));
+    } catch {
+      throw new Error(`Invalid MCP configuration at ${mcpFile.path}.`);
+    }
+    if (existing !== undefined && !isDeepStrictEqual(existing, expected))
+      throw new Error(
+        `The ctxflow MCP server already has different settings in ${mcpFile.path}.`,
+      );
+    const hookConfig = json(hookFile);
+    const hookGroups =
+      hookConfig.hooks === undefined ? {} : object(hookConfig.hooks);
+    const groups = Object.fromEntries(
+      Object.keys(adapter.hook.events).map((event) => [
+        event,
+        {
+          ...(adapter.hook.events[event] === "tool.complete"
+            ? { matcher: adapter.hook.toolMatcher }
+            : {}),
+          hooks: [
+            adapter.hook.command(process.execPath, [
+              hookScript,
+              provider,
+              workspace,
+              directory,
+              installId,
+              event,
+            ]),
+          ],
+        },
+      ]),
+    );
+    plan = {
+      groups,
+      hookExisted: hookFile.contents !== null,
+      mcpExisted: mcpFile.contents !== null,
+      hookContainer: hookConfig.hooks !== undefined,
+      emptyGroups: Object.keys(hookGroups).filter(
+        (event) =>
+          Array.isArray(hookGroups[event]) &&
+          (hookGroups[event] as unknown[]).length === 0,
+      ),
+      mcpContainer: !wantsToml && json(mcpFile).mcpServers !== undefined,
+      mcp: expected,
+      ownsMcp: existing === undefined,
+      tomlBlock: wantsToml
+        ? `\n# ctxflow-managed ${installId}\n${config.contents}\n# ctxflow-end ${installId}\n`
+        : null,
+    };
+  }
+  const conflicts: string[] = [];
+  const edits = [
+    hookEdit(hookFile, plan, install, conflicts),
+    mcpEdit(mcpFile, adapter, plan, install, conflicts),
+  ];
+  return {
+    adapter,
+    row: old ?? {
+      id: installId,
+      projectId,
+      worktree: workspace,
+      provider,
+      plan: JSON.stringify(plan),
+      ready: 0,
+    },
+    edits,
+    conflicts,
+  };
+}
+
+export function control() {
+  const directory = dataDirectory();
+  if (!statIfPresent(databaseFile(directory)))
+    throw new Error("Run ctxflow init in this project first.");
+  const store = openStorage(directory);
+  try {
+    const project = resolveProject(process.cwd(), directory, store);
+    if (!store.projects.get(project.id))
+      throw new Error("Run ctxflow init in this project first.");
+    return { directory, store, project };
+  } catch (error) {
+    store.close();
+    throw error;
+  }
+}
+
+async function confirmed(yes: boolean | undefined) {
+  if (yes) return true;
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    console.log(
+      "No changes applied. Run again with --yes to confirm this preview.",
+    );
+    return false;
+  }
+  const prompt = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  try {
+    return /^(?:y|yes)$/i.test(
+      (await prompt.question("Apply these changes? [y/N] ")).trim(),
+    );
+  } finally {
+    prompt.close();
+  }
+}
+
+async function changeIntegrations(
+  provider: string | undefined,
+  options: Options,
+  install: boolean,
+) {
+  if (!!options.all === !!provider)
+    throw new Error("Choose an agent or --all.");
+  const selected = options.all
+    ? adapters
+    : provider
+      ? [findAdapter(provider)]
+      : [];
+  if (!selected.length || selected.some((adapter) => !adapter))
+    throw new Error("Choose claude-code or codex.");
+  const { directory, store, project } = control();
+  try {
+    if (
+      install &&
+      (!statIfPresent(hookScript)?.isFile() ||
+        !statIfPresent(serverScript)?.isFile())
+    )
+      throw new Error(
+        "Build CtxFlow with pnpm build before connecting an agent.",
+      );
+    const recorded = store.hooks.installations(project.id, project.workingPath);
+    const plans = selected.flatMap((adapter) => {
+      if (!adapter) return [];
+      const old = recorded.find((row) => row.provider === adapter.provider.id);
+      const host = adapter.inspect(project.workingPath);
+      console.log(`${adapter.provider.displayName}: ${JSON.stringify(host)}`);
+      if (!install && !old) {
+        console.log("No CtxFlow-managed configuration in this worktree.");
+        return [];
+      }
+      const plan = planIntegration(
+        adapter,
+        project.workingPath,
+        project.id,
+        directory,
+        old,
+        install,
+      );
+      for (const [index, edit] of plan.edits.entries()) {
+        const description =
+          index === 0
+            ? Object.keys(adapter.hook.events).join(", ")
+            : "ctxflow MCP server";
+        console.log(
+          `  ${edit.contents === edit.next ? "Keep" : install ? "Add managed entries to" : "Remove managed entries from"} ${edit.path} (${description})`,
+        );
+      }
+      for (const conflict of plan.conflicts)
+        console.log(`  Preserved: ${conflict}`);
+      if (install && adapter.provider.id === "codex")
+        console.log("  Review the project and its hooks in Codex with /hooks.");
+      return [plan];
+    });
+    const changes = plans
+      .flatMap((plan) => plan.edits)
+      .filter((edit) => edit.next !== edit.contents);
+    if (
+      !plans.length ||
+      (install && !changes.length && plans.every((plan) => plan.row.ready))
+    )
+      return;
+    if (!(await confirmed(options.yes))) return;
+    if (install) {
+      // Commit the reversible record first. A process interruption leaves
+      // a pending installation that a later connect or disconnect can repair.
+      store.transaction((tx) => {
+        for (const plan of plans) {
+          const current = tx.hooks
+            .installations(project.id, project.workingPath)
+            .find((row) => row.provider === plan.row.provider);
+          if (current && current.id !== plan.row.id)
+            throw new Error(
+              "Integration changed after preview. Run connect again.",
+            );
+          if (!current) tx.hooks.addInstallation(plan.row);
+        }
+      });
+    }
+    store.transaction((tx) => {
+      const written: Edit[] = [];
+      for (const plan of plans) {
+        if (!tx.hooks.installation(plan.row.id))
+          throw new Error(
+            "Integration changed after preview. Run the command again.",
+          );
+      }
+      for (const edit of plans.flatMap((plan) => plan.edits)) {
+        if (readFile(edit.path).contents !== edit.contents)
+          throw new Error(
+            "Configuration changed after preview. Run the command again.",
+          );
+      }
+      try {
+        for (const edit of changes) {
+          apply(edit.path, edit.next, edit.mode);
+          written.push(edit);
+        }
+        for (const plan of plans) {
+          if (install) tx.hooks.readyInstallation(plan.row.id);
+          else tx.hooks.removeInstallation(plan.row.id);
+        }
+      } catch {
+        for (const edit of written.reverse()) {
+          // Preserve any external edit that arrived during rollback.
+          if (readFile(edit.path).contents === edit.next)
+            apply(edit.path, edit.contents, edit.mode);
+        }
+        throw new Error(
+          "Could not finish updating agent configuration. Review it and run the command again.",
+        );
+      }
+    });
+    console.log(
+      install
+        ? "Agent configuration installed. Use ctxflow capture enable to opt in."
+        : "Integration disconnected from this worktree.",
+    );
+  } finally {
+    store.close();
+  }
+}
+
+export function captureSetting(action: string, jsonOutput?: boolean) {
+  const { store, project } = control();
+  try {
+    const settings = store.transaction((tx) => {
+      const settings = tx.hooks.settings(project.id);
+      if (action === "enable" || action === "disable") {
+        settings.enabled = action === "enable";
+        tx.hooks.setSettings(project.id, settings);
+      }
+      return settings;
+    });
+    if (jsonOutput) console.log(JSON.stringify(settings));
+    else
+      console.log(
+        `Automatic capture ${settings.enabled ? "enabled" : "disabled"} for ${project.name}. Startup budget: ${settings.maxTokens} approximate tokens.`,
+      );
+  } finally {
+    store.close();
+  }
+}
+
+function page(options: Options) {
+  const limit = Number(options.limit ?? 50);
+  const offset = Number(options.offset ?? 0);
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 200 ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0
+  )
+    throw new Error("Use a limit of 1 through 200 and a nonnegative offset.");
+  return { limit, offset };
+}
+
+export function registerIntegrationCommands(program: Command) {
+  for (const action of ["connect", "disconnect"]) {
+    program
+      .command(`${action} [provider]`)
+      .option("--all", "Apply to both providers")
+      .option("--yes", "Approve the displayed project configuration changes")
+      .description(
+        `${action === "connect" ? "Install" : "Remove"} managed project hooks and MCP configuration`,
+      )
+      .action((provider: string | undefined, options: Options) =>
+        changeIntegrations(provider, options, action === "connect"),
+      );
+  }
+
+  program
+    .command("integrations")
+    .description("Show project integration and capture status")
+    .option("--json", "Print JSON")
+    .action((options: Options) => {
+      const { directory, store, project } = control();
+      try {
+        const recorded = store.hooks.installations(
+          project.id,
+          project.workingPath,
+        );
+        const result = {
+          projectId: project.id,
+          worktree: project.workingPath,
+          ...store.hooks.settings(project.id),
+          providers: adapters.map((adapter) => {
+            const row = recorded.find(
+              (item) => item.provider === adapter.provider.id,
+            );
+            let status = row
+              ? row.ready
+                ? "connected"
+                : "pending"
+              : "disconnected";
+            if (row?.ready) {
+              try {
+                const check = planIntegration(
+                  adapter,
+                  project.workingPath,
+                  project.id,
+                  directory,
+                  row,
+                  true,
+                );
+                if (check.edits.some((edit) => edit.next !== edit.contents))
+                  status = "changed";
+              } catch {
+                status = "changed";
+              }
+            }
+            return {
+              provider: adapter.provider.id,
+              status,
+              approval: row?.ready ? "review-in-provider" : "unconfigured",
+              host: adapter.inspect(project.workingPath),
+              events: Object.keys(adapter.hook.events),
+            };
+          }),
+        };
+        if (options.json) console.log(JSON.stringify(result));
+        else {
+          console.log(
+            `Automatic capture ${result.enabled ? "enabled" : "disabled"} | Startup budget ${result.maxTokens}`,
+          );
+          for (const provider of result.providers)
+            console.log(
+              `${provider.provider}: ${provider.status} | Approval: ${provider.approval} | ${JSON.stringify(provider.host)} | ${provider.events.join(", ")}`,
+            );
+        }
+      } finally {
+        store.close();
+      }
+    });
+
+  program
+    .command("config")
+    .description("Manage CtxFlow project settings")
+    .command("set <key> <value>")
+    .action((key: string, value: string) => {
+      const maxTokens = Number(value);
+      if (
+        key !== "context.maxTokens" ||
+        !/^\d+$/.test(value) ||
+        maxTokens < 256 ||
+        maxTokens > 4000
+      )
+        throw new Error(
+          "Use context.maxTokens with an integer from 256 to 4000.",
+        );
+      const { store, project } = control();
+      try {
+        store.transaction((tx) =>
+          tx.hooks.setSettings(project.id, {
+            ...tx.hooks.settings(project.id),
+            maxTokens,
+          }),
+        );
+      } finally {
+        store.close();
+      }
+      console.log(`Startup budget set to ${maxTokens} approximate tokens.`);
+    });
+
+  for (const name of ["records", "checkpoints"]) {
+    program
+      .command(name)
+      .description(
+        name === "records"
+          ? "Inspect normalized automatic hook receipts"
+          : "Inspect retained branch checkpoints",
+      )
+      .option("--limit <count>")
+      .option("--offset <count>")
+      .option("--branch <branch>")
+      .option("--json", "Print JSON")
+      .action((options: Options) => {
+        const { limit, offset } = page(options);
+        const { store, project } = control();
+        try {
+          const branch =
+            name === "checkpoints" || options.branch
+              ? selectBranch(project, store, options.branch)
+              : null;
+          const records =
+            name === "records"
+              ? store.hooks.records(project.id, limit, offset, branch?.id)
+              : branch
+                ? store.hooks.checkpoints(project.id, branch.id, limit, offset)
+                : [];
+          console.log(
+            JSON.stringify(records, null, options.json ? undefined : 2),
+          );
+        } finally {
+          store.close();
+        }
+      });
+  }
+
+  program
+    .command("forget <entry-id>")
+    .description(
+      "Remove an entry from current context and historical evidence views",
+    )
+    .option("--yes", "Approve removal")
+    .action(async (input: string, options: Options) => {
+      const entryId = id.parse(input);
+      const { store, project } = control();
+      try {
+        if (!store.entries.get(project.id, entryId))
+          throw new Error(
+            "No visible context entry with that ID in this project.",
+          );
+        console.log(
+          `Remove evidence ${entryId} from this project. Snapshots and checkpoints retain its ID.`,
+        );
+        if (!(await confirmed(options.yes))) return;
+        if (!removeContextEvidence(store, project.id, entryId))
+          throw new Error("The record was already removed.");
+        console.log("Context evidence removed.");
+      } finally {
+        store.close();
+      }
+    });
+}

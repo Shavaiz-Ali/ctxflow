@@ -1,0 +1,130 @@
+{
+  "requests": [
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "negotiate"
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "health"
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "shutdown"
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "registerSession",
+      "params": {
+        "projectId": "6fc5d869-4840-4b04-9981-f116fd3fa821",
+        "sessionId": "be5facd7-6784-4660-aa10-7729a55a2aac"
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "unregisterSession",
+      "params": {
+        "projectId": "6fc5d869-4840-4b04-9981-f116fd3fa821",
+        "sessionId": "be5facd7-6784-4660-aa10-7729a55a2aac"
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "notifyEvent",
+      "params": {
+        "projectId": "6fc5d869-4840-4b04-9981-f116fd3fa821",
+        "eventId": "be5facd7-6784-4660-aa10-7729a55a2aac",
+        "eventType": "context.created"
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "method": "subscribe",
+      "params": {
+        "projectId": "6fc5d869-4840-4b04-9981-f116fd3fa821",
+        "after": 0
+      }
+    },
+    {
+      "version": 1,
+      "id": "73d62025-a832-44d4-ab28-73aeae8438a6",
+      "method": "watchContext",
+      "params": {
+        "projectId": "9c054015-d118-4aa7-9278-3e511dfb4ff4",
+        "sessionId": "715658eb-0307-41b4-bfa2-e62062b6351b",
+        "after": 12
+      }
+    },
+    {
+      "version": 1,
+      "id": "38c4122f-1133-40f8-b42a-3e25076c62bb",
+      "method": "liveStatus",
+      "params": {
+        "projectId": "9c054015-d118-4aa7-9278-3e511dfb4ff4"
+      }
+    }
+  ],
+  "responses": [
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "result": {
+        "versions": [1]
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "result": {
+        "pid": 1,
+        "schemaVersion": 2,
+        "eventSequence": 9,
+        "activeSessions": 3,
+        "gitChanges": 0
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "result": {
+        "accepted": true
+      }
+    },
+    {
+      "version": 1,
+      "id": "be5facd7-6784-4660-aa10-7729a55a2aac",
+      "error": {
+        "code": "unsupported_version",
+        "message": "Use protocol version 1."
+      }
+    },
+    {
+      "version": 1,
+      "id": "73d62025-a832-44d4-ab28-73aeae8438a6",
+      "result": {
+        "events": [
+          {
+            "id": "bd5004c0-a943-4cf2-83a9-90c9481bd38a",
+            "sequence": 13,
+            "kind": "context.created"
+          }
+        ],
+        "gap": false
+      }
+    },
+    {
+      "version": 1,
+      "id": "38c4122f-1133-40f8-b42a-3e25076c62bb",
+      "result": {
+        "subscriptions": 1
+      }
+    }
+  ]
+}

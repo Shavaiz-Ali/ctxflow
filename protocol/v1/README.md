@@ -1,0 +1,7 @@
+# Local IPC v1
+
+A client sends one UTF-8 JSON line and receives one correlated JSON response on a local connection. Requests and responses have a 16 KiB limit. Start with `negotiate` to discover the supported versions. Unsupported envelopes return a typed error in v1, with the request ID when it can be parsed.
+
+`health` reports PID, SQLite schema version and committed event position. `shutdown` acknowledges before closing. The daemon checks session registrations and event notifications against committed SQLite records. Session registrations are live, in-memory bookkeeping. Durable session records live in SQLite. The original `subscribe` placeholder returns `not_supported`. Use `watchContext` with `projectId`, `sessionId`, and `after` for the implemented subscription. It authorizes the current lease, waits up to about 1.4 seconds for a commit signal, and returns up to 12 ordered notice references and a gap flag. Close the connection to cancel. Retry from your last observed sequence to recover missed notices. A watch does not acknowledge delivery. `liveStatus` returns the project's count of in-flight watches. The Node compatibility daemon uses the existing private endpoint and Windows challenge proof for the versioned live envelope.
+
+The language-neutral schema describes the wire format. Shared fixtures are exercised by both Rust and TypeScript. A live interoperability test checks framing and correlation on the platform transport.

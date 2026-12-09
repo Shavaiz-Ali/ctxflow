@@ -1,0 +1,21 @@
+{
+  "name": "@ctxflow/adapter-codex",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ctxflow/core": "workspace:*",
+    "smol-toml": "^1.0.0"
+  }
+}

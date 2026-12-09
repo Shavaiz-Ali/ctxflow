@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "packages/adapters/*"
+allowBuilds:
+  # The npm archive includes platform-specific N-API binaries.
+  better-sqlite3: false
