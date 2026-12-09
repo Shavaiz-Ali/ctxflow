@@ -283,17 +283,25 @@ export async function runNative(
   openStorage(directory).close();
   const args = ["--data-dir", directory];
   if (worktree) args.push("--watch-worktree", resolve(worktree));
-  const child = spawn(binary, args, { stdio: "inherit", windowsHide: true });
-  const stop = () => {
-    void nativeRequest(directory, { method: "shutdown" }).catch(() =>
-      child.kill(),
-    );
-  };
-  process.once("SIGINT", stop);
-  process.once("SIGTERM", stop);
   try {
-    const [code] = await once(child, "exit");
-    if (code !== 0) throw new Error("The native daemon exited with an error.");
+    // Windows can throw synchronously when policy blocks the executable.
+    // Launch and wait inside the same error handler to also cover async errors.
+    const child = spawn(binary, args, { stdio: "inherit", windowsHide: true });
+    const stop = () => {
+      void nativeRequest(directory, { method: "shutdown" }).catch(() =>
+        child.kill(),
+      );
+    };
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    try {
+      const [code] = await once(child, "exit");
+      if (code !== 0)
+        throw new Error("The native daemon exited with an error.");
+    } finally {
+      process.off("SIGINT", stop);
+      process.off("SIGTERM", stop);
+    }
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (
@@ -301,12 +309,9 @@ export async function runNative(
       (code === "EACCES" || code === "EPERM" || code === "UNKNOWN")
     )
       throw new Error(
-        "Windows could not start the native daemon. Check application-control logs or use ctxflow daemon start --node.",
+        "Windows could not start the native daemon. Check the Windows Application Control logs or use ctxflow daemon start --node.",
         { cause: error },
       );
     throw error;
-  } finally {
-    process.off("SIGINT", stop);
-    process.off("SIGTERM", stop);
   }
 }
