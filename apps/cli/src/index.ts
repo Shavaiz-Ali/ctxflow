@@ -35,7 +35,7 @@ import {
   registerIntegrationCommands,
 } from "./integrations.js";
 import { registerLiveCommands } from "./live.js";
-import { adapters } from "./providers.js";
+import { adapters, findAdapter, providerChoices } from "./providers.js";
 import { registerWorkflowCommands } from "./workflow.js";
 
 const safeLine = (value: string) =>
@@ -97,11 +97,12 @@ export function createCli(version: string): Command {
     .command("agent")
     .description("Configure a supported MCP host")
     .command("config <provider>")
-    .description("Print project MCP configuration for Claude Code or Codex")
+    .description("Print project MCP configuration, including for T3 Code")
     .option("--json", "Print the filename and contents as JSON")
     .action((provider: string, options: { json?: boolean }) => {
-      const adapter = adapters.find((agent) => agent.provider.id === provider);
-      if (!adapter) throw new Error("Choose claude-code or codex.");
+      const adapter = findAdapter(provider);
+      if (!adapter && provider !== "t3code")
+        throw new Error(`Choose ${providerChoices}, or t3code.`);
       const directory = dataDirectory();
       const project = resolveProject(process.cwd(), directory);
       if (!projectStatus(project, directory).registered)
@@ -111,7 +112,7 @@ export function createCli(version: string): Command {
       );
       if (!statIfPresent(server)?.isFile())
         throw new Error("Build the MCP server with pnpm build.");
-      const configuration = adapter.mcpConfiguration({
+      const launch = {
         command: process.execPath,
         args: [
           server,
@@ -121,11 +122,15 @@ export function createCli(version: string): Command {
           provider,
         ],
         env: { CTXFLOW_DATA_DIR: directory },
-      });
+      };
+      const configuration = adapter?.mcpConfiguration(launch) ?? {
+        file: "T3 Code project MCP settings",
+        contents: JSON.stringify({ mcpServers: { ctxflow: launch } }, null, 2),
+      };
       if (options.json) console.log(JSON.stringify(configuration));
       else {
         console.log(
-          `Merge this configuration into ${configuration.file} in the current project.`,
+          `Merge this configuration into ${configuration.file} for the current project.`,
         );
         console.log(configuration.contents);
       }

@@ -47,6 +47,8 @@ The npm package will be `@getctxflow/cli`, with `ctxflow` as the executable. Ins
 
 ## Connect Claude Code and Codex
 
+Cursor and Google Antigravity have workspace integration previews. T3 Code can connect through project-scoped MCP settings. [Additional environments](docs/phase-8-integrations.md)
+
 Run `ctxflow setup` to register the worktree, select agents, preview configuration changes, and decide whether to enable automatic capture. Use `ctxflow setup --all --yes --capture` when an automated setup has permission for both actions. [Quickstart](docs/quickstart.md)
 
 From the project you want to connect, run:

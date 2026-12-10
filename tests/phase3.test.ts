@@ -188,7 +188,9 @@ it("previews and reversibly installs only CtxFlow-managed configuration", async 
     expect(readFileSync(toml, "utf8")).toBe(ownToml);
     expect(await output(env, "integrations")).toMatchObject({
       enabled: false,
-      providers: [{ status: "disconnected" }, { status: "disconnected" }],
+      providers: ["claude-code", "codex", "cursor", "antigravity"].map(
+        (provider) => ({ provider, status: "disconnected" }),
+      ),
     });
 
     await cli(env, ["connect", "--all", "--yes"]);

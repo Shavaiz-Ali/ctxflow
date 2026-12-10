@@ -115,6 +115,7 @@ export async function diagnosticReport(version: string) {
       return {
         provider: adapter.provider.id,
         detected: host.detected,
+        ...(adapter.hook.layout ? { providerVerification: "preview" } : {}),
         mcp: host.configuration,
         managedHooks: configured?.status ?? "unconfigured",
         approval: configured?.approval ?? "unconfigured",
@@ -155,6 +156,7 @@ export async function diagnosticReport(version: string) {
       },
       capture: automation?.enabled ?? null,
       replay: replay ?? null,
+      manualMcp: ["t3code"],
       providers,
     };
   } catch {

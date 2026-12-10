@@ -117,6 +117,16 @@ try {
     JSON.parse(cli("doctor", "--report")).ok,
     "Packaged diagnostics did not pass.",
   );
+  for (const [provider, file] of [
+    ["cursor", ".cursor/mcp.json"],
+    ["antigravity", ".agents/mcp_config.json"],
+  ]) {
+    const config = JSON.parse(readFileSync(join(project, file), "utf8"));
+    check(
+      config.mcpServers.ctxflow.args.includes(provider),
+      `Missing ${provider} MCP registration in the installed package.`,
+    );
+  }
 
   const mcp = JSON.parse(readFileSync(join(project, ".mcp.json"), "utf8"))
     .mcpServers.ctxflow as {
@@ -293,6 +303,11 @@ try {
     }
   }
   cli("disconnect", "--all", "--yes");
+  check(
+    !existsSync(join(project, ".cursor/mcp.json")) &&
+      !existsSync(join(project, ".agents/mcp_config.json")),
+    "Disconnect kept a newly managed provider configuration.",
+  );
   check(
     cli("context", "--json").includes(marker),
     "Disconnect removed saved evidence.",

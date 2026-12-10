@@ -30,7 +30,19 @@ const commonEvents = {
 export const providerHookEvents = {
   codex: commonEvents,
   "claude-code": { ...commonEvents, PostToolUseFailure: "tool.complete" },
+  cursor: {
+    sessionStart: "session.start",
+    sessionEnd: "session.end",
+    stop: "turn.complete",
+  },
+  antigravity: {
+    SessionStart: "session.start",
+    PreInvocation: "turn.start",
+    Stop: "turn.complete",
+  },
 } satisfies Record<string, Record<string, LifecycleKind>>;
+
+export type HookProvider = keyof typeof providerHookEvents;
 
 export const hookFactSchema = z.strictObject({
   operation: z.enum(["edit", "test", "build", "git_status", "tool"]),
@@ -49,12 +61,90 @@ export interface LifecycleDelivery {
 
 export interface HookAdapter {
   file: readonly string[];
+  layout?: "cursor" | "antigravity";
   events: Readonly<Record<string, LifecycleKind>>;
   toolMatcher: string;
   command(executable: string, args: string[]): Record<string, unknown>;
   decode(input: unknown): LifecycleDelivery | null;
   startupContext(text: string): Record<string, unknown>;
   refreshContext(text: string): Record<string, unknown>;
+}
+
+const externalId = z.string().regex(/^[\w-]{1,128}$/);
+const workspacePaths = z.array(z.string().min(1).max(4096)).length(1);
+const cursorEnvelope = z.object({
+  conversation_id: externalId,
+  hook_event_name: z.string().max(64),
+  workspace_roots: workspacePaths,
+  generation_id: externalId.optional().catch(undefined),
+  parent_agent_id: z.unknown().optional(),
+});
+const antigravityEnvelope = z.object({
+  conversationId: externalId,
+  hookEventName: z.string().max(64),
+  workspacePaths,
+  cwd: z.string().min(1).max(4096),
+});
+
+export function decodeWorkspaceHook(
+  provider: "cursor" | "antigravity",
+  event: string,
+  input: unknown,
+): LifecycleDelivery | null {
+  const events: Readonly<Record<string, LifecycleKind>> =
+    providerHookEvents[provider];
+  if (!Object.hasOwn(events, event)) return null;
+  const type = events[event];
+  if (!type) return null;
+  // Multi-root windows have no unambiguous project for an automatic handoff.
+  // Never read prompts, transcript paths, tool arguments, or user identities.
+  if (provider === "cursor") {
+    const payload = cursorEnvelope.safeParse(input);
+    if (
+      !payload.success ||
+      payload.data.hook_event_name !== event ||
+      payload.data.parent_agent_id
+    )
+      return null;
+    const root = payload.data.workspace_roots[0];
+    if (!root) return null;
+    const cwd =
+      process.platform === "win32"
+        ? root.replace(/^\/(?=[a-z]:\/)/i, "")
+        : root;
+    if (!isAbsolute(cwd)) return null;
+    return {
+      type,
+      cwd,
+      externalSessionId: payload.data.conversation_id,
+      sourceKey:
+        event === "stop" && payload.data.generation_id
+          ? `generation:${payload.data.generation_id}`
+          : null,
+      timestamp: null,
+      fact: null,
+    };
+  }
+  const payload = antigravityEnvelope.safeParse(input);
+  if (!payload.success || payload.data.hookEventName !== event) return null;
+  const { cwd, workspacePaths: roots, conversationId } = payload.data;
+  const root = roots[0];
+  if (!root || !isAbsolute(root) || !isAbsolute(cwd)) return null;
+  const within = relative(root, cwd);
+  if (isAbsolute(within) || within === ".." || within.startsWith(`..${sep}`))
+    return null;
+  return {
+    type,
+    cwd,
+    externalSessionId: conversationId,
+    sourceKey: null,
+    timestamp: null,
+    fact: null,
+  };
+}
+
+export function antigravityContext(text: string) {
+  return { injectSteps: [{ systemMessage: { systemMessage: text } }] };
 }
 
 const hookEnvelope = z.object({
