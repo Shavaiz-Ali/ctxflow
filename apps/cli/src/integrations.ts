@@ -347,6 +347,20 @@ function apply(path: string, contents: string | null, mode: number) {
   }
 }
 
+function verifyEdits(edits: Edit[]) {
+  // Atomic replacement can bypass a file's read-only bit on Unix. Respect
+  // that bit explicitly and recheck it after the user approves the preview.
+  for (const edit of edits) {
+    const current = readFile(edit.path);
+    if (current.contents !== edit.contents || current.mode !== edit.mode)
+      throw new Error(
+        "Configuration changed after preview. Run the command again.",
+      );
+    if (edit.next !== edit.contents && (current.mode & 0o222) === 0)
+      throw new Error(`Configuration is read-only at ${edit.path}.`);
+  }
+}
+
 const hookScript = fileURLToPath(new URL("./hook.js", import.meta.url));
 const serverScript = fileURLToPath(
   new URL("../../../packages/mcp-server/dist/bin.js", import.meta.url),
@@ -615,6 +629,8 @@ async function changeIntegrations(
     )
       return true;
     if (!(await confirmed(options.yes))) return false;
+    const edits = plans.flatMap((plan) => plan.edits);
+    verifyEdits(edits);
     if (install) {
       // Commit the reversible record first. A process interruption leaves
       // a pending installation that a later connect or disconnect can repair.
@@ -639,12 +655,7 @@ async function changeIntegrations(
             "Integration changed after preview. Run the command again.",
           );
       }
-      for (const edit of plans.flatMap((plan) => plan.edits)) {
-        if (readFile(edit.path).contents !== edit.contents)
-          throw new Error(
-            "Configuration changed after preview. Run the command again.",
-          );
-      }
+      verifyEdits(edits);
       try {
         for (const edit of changes) {
           apply(edit.path, edit.next, edit.mode);
@@ -746,16 +757,30 @@ export function integrationState({
           status = "changed";
         }
       }
+      const host = adapter.inspect(project.workingPath);
       return {
         provider: adapter.provider.id,
         ...(adapter.hook.layout ? { providerVerification: "preview" } : {}),
+        // The persisted status describes managed files. An MCP round trip
+        // through the provider is outside the scope of these local checks.
         status,
+        verificationLevel:
+          status === "connected" && host.configuration === "configured" ? 1 : 0,
+        hostConnection: "unverified" as const,
+        automaticRefresh: adapter.provider.capabilities.liveSync,
         approval: row?.ready ? "review-in-provider" : "unconfigured",
-        host: adapter.inspect(project.workingPath),
+        host,
         events: Object.keys(adapter.hook.events),
       };
     }),
   };
+}
+
+function configurationSummary(
+  row: ReturnType<typeof integrationState>["providers"][number],
+) {
+  const hooks = row.status === "connected" ? "configured" : row.status;
+  return `hooks ${hooks} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh ? "supported" : "unavailable"}`;
 }
 
 export function registerIntegrationCommands(program: Command) {
@@ -834,14 +859,10 @@ export function registerIntegrationCommands(program: Command) {
           const selected = integrationState(context).providers.filter(
             (row) => choice === "all" || row.provider === choice,
           );
-          ready = selected.every(
-            (row) =>
-              row.status === "connected" &&
-              row.host.configuration === "configured",
-          );
+          ready = selected.every((row) => row.verificationLevel === 1);
           for (const row of selected)
             console.log(
-              `${row.provider} — ${row.status}. Review approval in the agent.`,
+              `${row.provider}: ${configurationSummary(row)}. Review approval in the agent.`,
             );
         } finally {
           context.store.close();
@@ -892,8 +913,11 @@ export function registerIntegrationCommands(program: Command) {
           );
           for (const provider of result.providers)
             console.log(
-              `${provider.provider}: ${provider.status} | Approval: ${provider.approval} | ${JSON.stringify(provider.host)} | ${provider.events.join(", ")}`,
+              `${provider.provider}: ${configurationSummary(provider)} | approval ${provider.approval}`,
             );
+          console.log(
+            "t3code: project MCP managed in T3 Code | host connection unverified",
+          );
         }
       } finally {
         store.close();

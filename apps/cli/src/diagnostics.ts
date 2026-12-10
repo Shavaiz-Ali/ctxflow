@@ -118,6 +118,9 @@ export async function diagnosticReport(version: string) {
         ...(adapter.hook.layout ? { providerVerification: "preview" } : {}),
         mcp: host.configuration,
         managedHooks: configured?.status ?? "unconfigured",
+        verificationLevel: configured?.verificationLevel ?? 0,
+        hostConnection: "unverified",
+        automaticRefresh: adapter.provider.capabilities.liveSync,
         approval: configured?.approval ?? "unconfigured",
       };
     });

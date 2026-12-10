@@ -256,7 +256,7 @@ export function createCli(version: string): Command {
       for (const adapter of adapters) {
         const info = adapter.inspect(project.workingPath);
         console.log(
-          `  ${info.provider.displayName}: installed ${yesNo(info.installed)}, detected ${yesNo(info.detected)}, configuration ${info.configuration}, connected ${yesNo(automation?.integrations.some((item) => item.provider === info.provider.id && item.ready) ?? false)}`,
+          `  ${info.provider.displayName}: installed ${yesNo(info.installed)}, detected ${yesNo(info.detected)}, MCP configuration ${info.configuration}, managed installation ${yesNo(automation?.integrations.some((item) => item.provider === info.provider.id && item.ready) ?? false)}, host connection unverified`,
         );
       }
     });

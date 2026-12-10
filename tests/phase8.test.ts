@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { codexAdapter } from "@ctxflow/adapter-codex";
 import { startDaemon } from "@ctxflow/daemon";
@@ -88,6 +94,9 @@ it("shares scoped evidence through the installed workspace hooks and independent
         expect.objectContaining({
           provider: "cursor",
           managedHooks: "connected",
+          verificationLevel: 1,
+          hostConnection: "unverified",
+          automaticRefresh: false,
         }),
         expect.objectContaining({
           provider: "antigravity",
@@ -163,6 +172,7 @@ it("shares scoped evidence through the installed workspace hooks and independent
         ...entry,
         scope: "branch",
       });
+
       expect(saved).toMatchObject({
         entry: {
           branchNameAtEvent: "main",
@@ -256,3 +266,58 @@ it("shares scoped evidence through the installed workspace hooks and independent
     env.clean();
   }
 }, 120000);
+
+it("preserves read-only and malformed provider files during bulk setup", () => {
+  const env = fixture();
+  const folder = join(env.project, ".agents");
+  const config = join(folder, "mcp_config.json");
+  const original = '{"mcpServers":{"custom":{"command":"example"}}}\n';
+  const cli = (...args: string[]) =>
+    spawnSync(process.execPath, [cliPath, ...args], {
+      cwd: env.project,
+      env: env.env,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+  try {
+    expect(cli("init").status).toBe(0);
+    mkdirSync(folder);
+    writeFileSync(config, original);
+    chmodSync(config, 0o444);
+    const failed = cli("connect", "--all", "--yes");
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("Configuration is read-only");
+    expect(readFileSync(config, "utf8")).toBe(original);
+    expect(existsSync(join(env.project, ".cursor"))).toBe(false);
+    expect(existsSync(join(folder, "hooks.json"))).toBe(false);
+    expect(JSON.parse(cli("integrations", "--json").stdout).providers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          provider: "cursor",
+          status: "disconnected",
+        }),
+        expect.objectContaining({
+          provider: "antigravity",
+          status: "disconnected",
+        }),
+      ]),
+    );
+
+    chmodSync(config, 0o600);
+    writeFileSync(config, "{bad JSON");
+    expect(cli("connect", "--all", "--yes").stderr).toContain(
+      "Invalid MCP configuration",
+    );
+    expect(readFileSync(config, "utf8")).toBe("{bad JSON");
+    expect(existsSync(join(env.project, ".cursor"))).toBe(false);
+    writeFileSync(config, original);
+    expect(cli("connect", "--all", "--yes").status).toBe(0);
+    expect(cli("disconnect", "antigravity", "--yes").status).toBe(0);
+    expect(JSON.parse(readFileSync(config, "utf8"))).toEqual(
+      JSON.parse(original),
+    );
+  } finally {
+    if (existsSync(config)) chmodSync(config, 0o600);
+    env.clean();
+  }
+}, 45000);
