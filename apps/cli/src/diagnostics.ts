@@ -16,7 +16,11 @@ import {
   packagedNativeBinary,
 } from "@ctxflow/daemon";
 import { verifySqlite } from "@ctxflow/storage";
-import { control, integrationState } from "./integrations.js";
+import {
+  automaticRefreshSupport,
+  control,
+  integrationState,
+} from "./integrations.js";
 import { adapters } from "./providers.js";
 
 function succeeds(action: () => unknown) {
@@ -120,7 +124,7 @@ export async function diagnosticReport(version: string) {
         managedHooks: configured?.status ?? "unconfigured",
         verificationLevel: configured?.verificationLevel ?? 0,
         hostConnection: "unverified",
-        automaticRefresh: adapter.provider.capabilities.liveSync,
+        automaticRefresh: automaticRefreshSupport(adapter),
         approval: configured?.approval ?? "unconfigured",
       };
     });

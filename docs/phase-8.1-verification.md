@@ -46,7 +46,9 @@ Provider sign-in and MCP approval are per host. Keep this probe opt-in. Normal C
 | Codex → Antigravity and Antigravity → Claude Code                                           | Requested real-host paths                                                                               | Antigravity ACP required sign-in. Claude Code was signed out.                                       |
 | T3 Code with Claude Code → standalone Codex and T3 Code with Codex → standalone Claude Code | Requested real-host paths                                                                               | A signed-in Claude Code provider was unavailable.                                                   |
 
-Both real directions used explicit MCP calls and the same underlying Codex provider. Automatic delivery, a separate model provider, multi-tab hook behavior and restored host sessions were outside this live handoff. The automated suite separately checks duplicate turn receipts, simultaneous session cursors, branch changes, linked worktrees, restart recovery, redaction and workspace scope.
+Both real directions used explicit MCP calls and the same underlying Codex provider. SQLite recorded the expected `t3code` and `codex` sources and the `main` branch for their respective writes. The explicit MCP writes had no CtxFlow session ID. Automatic delivery, a separate model provider, multi-tab hook behavior and restored host sessions were outside this live handoff.
+
+The automated suite covers duplicate turn receipts, simultaneous session cursors, branch changes, linked worktrees, restart recovery, redaction and workspace scope. In the disposable Git probe, the linked worktree saw the project-level record and did not see the other branch's record. After running `ctxflow init` to record the deletion, reusing the branch name created a distinct branch ID and did not expose its previous record. A separate clone had a distinct project ID and did not see either record even when using the same SQLite directory.
 
 ## Next beta
 

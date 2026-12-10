@@ -96,11 +96,13 @@ it("shares scoped evidence through the installed workspace hooks and independent
           managedHooks: "connected",
           verificationLevel: 1,
           hostConnection: "unverified",
-          automaticRefresh: false,
+          automaticRefresh: "unavailable",
         }),
         expect.objectContaining({
           provider: "antigravity",
           managedHooks: "connected",
+          hostConnection: "unverified",
+          automaticRefresh: "preview",
         }),
       ]),
     );

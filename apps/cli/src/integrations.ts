@@ -767,7 +767,7 @@ export function integrationState({
         verificationLevel:
           status === "connected" && host.configuration === "configured" ? 1 : 0,
         hostConnection: "unverified" as const,
-        automaticRefresh: adapter.provider.capabilities.liveSync,
+        automaticRefresh: automaticRefreshSupport(adapter),
         approval: row?.ready ? "review-in-provider" : "unconfigured",
         host,
         events: Object.keys(adapter.hook.events),
@@ -776,11 +776,18 @@ export function integrationState({
   };
 }
 
+export function automaticRefreshSupport(adapter: AgentAdapter) {
+  if (adapter.provider.capabilities.liveSync) return "supported";
+  // Antigravity can format a PreInvocation refresh response. The actual
+  // host's consumption of that response still needs verification.
+  return adapter.hook.layout === "antigravity" ? "preview" : "unavailable";
+}
+
 function configurationSummary(
   row: ReturnType<typeof integrationState>["providers"][number],
 ) {
   const hooks = row.status === "connected" ? "configured" : row.status;
-  return `hooks ${hooks} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh ? "supported" : "unavailable"}`;
+  return `hooks ${hooks} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh}`;
 }
 
 export function registerIntegrationCommands(program: Command) {
