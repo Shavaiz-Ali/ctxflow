@@ -141,6 +141,28 @@ try {
     arguments: { category: "decision", content: marker, scope: "branch" },
   });
   check(!saved.isError, "Packed MCP could not save context.");
+  // T3 Code imports the generated project-scoped transport. Exercise that
+  // transport separately from the Claude hook and without a live model.
+  const t3 = new Client({ name: "packed-t3-transport", version: "1" });
+  try {
+    const exported = JSON.parse(cli("agent", "config", "t3code", "--json"));
+    const { ctxflow } = JSON.parse(exported.contents).mcpServers;
+    check(
+      ctxflow.args.includes("t3code"),
+      "The packed T3 Code export lost its provider attribution.",
+    );
+    await t3.connect(new StdioClientTransport({ ...ctxflow, stderr: "pipe" }));
+    const result = await t3.callTool({
+      name: "ctxflow_list_context",
+      arguments: {},
+    });
+    check(
+      !result.isError && JSON.stringify(result).includes(marker),
+      "The packed T3 Code transport could not read the Claude MCP record.",
+    );
+  } finally {
+    await t3.close();
+  }
   const settings = JSON.parse(
     readFileSync(join(project, ".claude", "settings.local.json"), "utf8"),
   ).hooks as Record<string, { hooks: { command: string; args: string[] }[] }[]>;
