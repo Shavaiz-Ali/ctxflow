@@ -120,7 +120,7 @@ try {
   for (const [provider, file] of [
     ["cursor", ".cursor/mcp.json"],
     ["antigravity", ".agents/mcp_config.json"],
-  ]) {
+  ] as const) {
     const config = JSON.parse(readFileSync(join(project, file), "utf8"));
     check(
       config.mcpServers.ctxflow.args.includes(provider),
