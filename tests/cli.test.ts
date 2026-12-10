@@ -38,7 +38,8 @@ it("offers help, version, initialization, status and doctor", async () => {
   expect(status).toContain("Registered: yes");
   expect(status).toContain("Database: healthy (schema 5)");
   expect(status).toContain("Claude Code");
-  expect(status).toContain("connected no");
+  expect(status).toContain("managed installation no");
+  expect(status).toContain("host connection unverified");
   expect((await cli("doctor")).stdout).toContain("[OK] Local IPC");
   const { projectId } = JSON.parse(
     readFileSync(join(env.project, ".ctxflow", "project.json"), "utf8"),
