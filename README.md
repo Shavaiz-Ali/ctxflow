@@ -18,7 +18,7 @@ Git linked worktrees share a project and retain separate worktree identities. Af
 
 ## Install a release candidate
 
-Install the private npm tarball for your platform from the hosted verification run. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. Source checkouts and Node-only tarballs use Node by default. [Installation and packaging](docs/release.md)
+The upcoming multi-agent beta is `0.2.0-beta.1`. Install the verified universal tarball during preflight or use `npm install -g @getctxflow/cli@beta` after publication. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. [Installation and packaging](docs/release.md) · [Beta release notes](docs/beta-release-notes.md)
 
 ## Install from source
 
@@ -43,7 +43,7 @@ node "/absolute/path/to/ctxflow/apps/cli/dist/bin.js" init
 node "/absolute/path/to/ctxflow/apps/cli/dist/bin.js" status
 ```
 
-The npm package will be `@getctxflow/cli`, with `ctxflow` as the executable. Install the verified tarball during preflight. After publication, use `npm install -g @getctxflow/cli`. [Installation guide](docs/quickstart.md)
+Use `npm install -g @getctxflow/cli` to install the currently published version from the `latest` dist-tag. [Installation guide](docs/quickstart.md)
 
 ## Connect Claude Code and Codex
 

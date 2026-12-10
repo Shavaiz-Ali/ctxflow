@@ -236,6 +236,7 @@ writeFileSync(
       publishConfig: {
         access: "public",
         registry: "https://registry.npmjs.org/",
+        ...(root.version.includes("-beta.") ? { tag: "beta" } : {}),
       },
       engines: root.engines,
       bin: {

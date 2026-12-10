@@ -1,14 +1,28 @@
-# CtxFlow v0.1.0 beta
+# CtxFlow v0.2.0-beta.1 — Multi-Agent Integrations Preview
 
-- Guided setup supports Claude Code and Codex with separate approval for project configuration and automatic capture.
-- Startup context prioritizes branch constraints and active tasks, preserves source references, and marks evidence from earlier commits.
-- A redacted doctor report includes runtime, storage, integration, and delivery status without private paths or saved text.
-- Verified native packages select Rust and support explicit Node rollback.
+- **Cursor IDE and CLI preview.** CtxFlow configures workspace MCP and documented lifecycle hooks. Separate hook fixtures passed for IDE-style and CLI-style events. Live behavior in either host remains unverified.
+- **Google Antigravity preview.** CtxFlow configures workspace MCP and lifecycle hooks. The CLI ACP handshake succeeded and session creation required Google sign-in. Model consumption and IDE delivery remain unverified.
+- **T3 Code with Codex.** Real T3 and standalone Codex sessions exchanged a pending task and a return decision on the same branch through explicit MCP calls. Other T3 providers and automatic hook delivery through T3 remain unverified.
+- **Claude Code and Codex.** Existing setup, structured capture, and branch-scoped context retrieval remain available. A signed-in Codex model returned a synthetic fact retrieved through MCP. Earlier Claude Code host tests verified delivery with fixture responses. Claude Code was signed out during the latest verification.
+- **Setup and diagnostics.** Local status distinguishes managed configuration, host connection, and supported refresh. Bulk setup preserves read-only or malformed provider files.
 
-The candidate supports Claude Code and Codex with Node.js 24.14 or newer in the 24 line, or Node.js 26. Verified native targets are Windows x64, Linux x64 and ARM64, and macOS Intel and Apple silicon. Install the candidate with `npm install -g --ignore-scripts ./getctxflow-cli-0.1.0.tgz`, then run `ctxflow setup` and `ctxflow doctor`. After publication, install with `npm install -g @getctxflow/cli`.
+## Install and upgrade
 
-The beta stores data in local plaintext SQLite. Hooks record filtered activity metadata, and agents can submit structured decisions, tasks and checkpoints through MCP. The beta restores bounded, recorded context. Provider trust prompts and runtime support determine when hosts accept it.
+Use Node.js 24.14 or later in the 24.x series, or Node.js 26. Native Rust support covers Windows x64, Linux x64 and ARM64, and macOS x64 and ARM64.
 
-Verified native packages select Rust. Windows devices that require an approved publisher signature can run `ctxflow daemon start --node`. The Windows executable in the current candidate is unsigned.
+After publication, run:
 
-For help, open a GitHub issue and attach the output of `ctxflow doctor --report` after reviewing it. Use the repository security policy for suspected vulnerabilities.
+```sh
+npm install -g @getctxflow/cli@beta
+ctxflow --version
+ctxflow setup
+ctxflow doctor
+```
+
+For preflight, install the verified archive with `npm install -g --ignore-scripts ./getctxflow-cli-0.2.0-beta.1.tgz`. The unqualified npm install follows the existing `latest` tag. Upgrading an existing installation reuses its local SQLite database.
+
+CtxFlow stores data locally in unencrypted SQLite. Automatic capture is opt-in and stores filtered activity metadata. Agents can submit structured context through MCP. Approved tools can send retrieved context to your model provider. CtxFlow does not collect raw transcripts by default or operate a context cloud service.
+
+The Windows Rust binary is unsigned. If Windows application control blocks it, stop any running daemon with `ctxflow daemon stop` and use `ctxflow daemon start --node`.
+
+[Verification matrix](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/phase-8.1-verification.md) · [Report an issue](https://github.com/Shavaiz-Ali/ctxflow/issues)

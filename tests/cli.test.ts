@@ -26,7 +26,10 @@ const options = () => ({
 
 it("offers help, version, initialization, status and doctor", async () => {
   expect((await cli("--help")).stdout).toMatch(/Usage: ctxflow/);
-  expect((await cli("--version")).stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+  const { version } = JSON.parse(
+    readFileSync(new URL("../apps/cli/package.json", import.meta.url), "utf8"),
+  );
+  expect((await cli("--version")).stdout.trim()).toBe(version);
   expect((await cli("status")).stdout).toContain("Database: missing");
   await expect(cli("doctor")).rejects.toMatchObject({
     code: 1,

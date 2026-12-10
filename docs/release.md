@@ -1,6 +1,6 @@
 # Release candidate installation
 
-CtxFlow stages `@getctxflow/cli` and exposes the `ctxflow` executable. The public registry returned `E404` for version `0.1.0` during preflight. The npm organization `getctxflow` is owned by `shavaizali`.
+CtxFlow stages `@getctxflow/cli` and exposes the `ctxflow` executable. The upcoming candidate is `0.2.0-beta.1` and targets the npm `beta` dist-tag. The public `latest` dist-tag points to `0.1.0`.
 
 ## Build and install the candidate
 
@@ -13,7 +13,7 @@ node scripts/stage-release.ts ./release-stage
 cd release-stage
 npm pack --ignore-scripts
 cd ..
-npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.1.0.tgz
+npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.2.0-beta.1.tgz
 ctxflow --version
 ```
 
@@ -51,21 +51,15 @@ Set `CTXFLOW_HOOK_PROFILE=1` in the test process or run `node tests/bench-live.t
 
 The package validates the executable digest and build manifest before launch. A Windows application-control policy can still block an unsigned executable. Check the Code Integrity operational log and use `ctxflow daemon stop` followed by `ctxflow daemon start --node` for a supported local fallback. The current Windows candidate has GitHub build provenance and lacks an Authenticode signature. Sign and timestamp the binary with an approved publisher identity before staging, then rerun the packed tests and regenerate checksums and attestations. [Microsoft App Control signing guidance](https://learn.microsoft.com/en-us/windows/security/threat-protection/windows-defender-application-control/use-code-signing-to-simplify-application-control-for-classic-windows-applications)
 
-## Future beta promotion
+## Prepare the beta
 
-Use the successful attested CI run on the same `phase-7-release` revision, leave the tag empty, and keep publication disabled. **Prepare or publish beta** verifies the commit, registry version availability, provenance, native SHA-256 and npm contents. It packs a public-ready archive and then installs those same bytes, tests both runtimes, and uninstalls the package on all five supported targets. The GitHub Actions artifact is retained for 30 days.
+1. Manually run **CI** on the candidate branch to build, test and attest the native inputs for its exact commit.
+2. Run **Prepare or publish beta** on the same branch with the completed CI run ID, an empty tag and `publish=false`. The workflow verifies all ten attested native inputs and their hashes. It assembles one universal tarball, installs it on all five targets, checks the upgrade from the published `0.1.0` and verifies that npm uninstall preserves SQLite. Download `prepared-ctxflow-beta` within 30 days.
+3. After merge approval, repeat both workflows from the resulting `master` commit. Verify the default-branch provenance and confirm the approved candidate SHA-256 against `SHA256SUMS`. [Beta release notes](beta-release-notes.md)
 
-Once the release and the merge are authorized, use the approved default-branch revision, tag it `v0.1.0`, and run **CI** manually to generate native provenance for that revision. Run **Prepare or publish beta** with the matching tag, attested CI run ID, and `publish` disabled. Verify the package SHA-256 against `SHA256SUMS` before using the downloaded archive.
+## Trusted publishing
 
-### First publication
-
-npm trusted publishers are configured on an existing package. For a name that has never been published, the npm organization owner can use interactive npm authentication and 2FA to perform the first publication. npm staging is an alternative with a manual 2FA approval, but staging a new name also creates a public `0.0.0-stage` placeholder. Treat staging the new name as a registry write. [First-publish tracking issue](https://github.com/npm/cli/issues/8544) · [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
-
-After explicit publication approval, `shavaizali` can sign in with `npm login --registry https://registry.npmjs.org/`, confirm `npm whoami --registry https://registry.npmjs.org/`, then publish the verified archive with `npm publish ./getctxflow-cli-0.1.0.tgz --ignore-scripts --access public --tag latest --registry https://registry.npmjs.org/` and complete the npm 2FA prompt. Verify `npm view @getctxflow/cli@0.1.0 dist.integrity` and `npm view @getctxflow/cli dist-tags.latest`. The release archive already has GitHub evidence for its native inputs. npm's OIDC-generated provenance applies to subsequent trusted publications. [npm 2FA](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/)
-
-### Trusted publishing for later versions
-
-On npmjs.com, open `@getctxflow/cli` → **Settings** → **Trusted publishing** → **GitHub Actions**. Use the following settings. The workflow calls `npm publish` directly and does not run a separate `npm dist-tag` write. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+On npmjs.com, open `@getctxflow/cli` → **Settings** → **Trusted publishing** → **GitHub Actions**. Confirm the current status and use these settings if the entry has expired or is missing:
 
 | Setting           | Value               |
 | ----------------- | ------------------- |
@@ -75,6 +69,8 @@ On npmjs.com, open `@getctxflow/cli` → **Settings** → **Trusted publishing**
 | Environment       | `npm-beta`          |
 | Allowed action    | Allow `npm publish` |
 
-Create the trust configuration when the next approved release is ready to publish. npm gives new configurations two days to complete their first trusted publish. Keep `CTXFLOW_BETA_PUBLICATION` unset until an authorized OIDC release. After approval, enable the variable, dispatch from `master` with the matching tag and CI run, and approve the `npm-beta` deployment. The workflow publishes the exact tested archive and verifies the registry's integrity and tag before creating a GitHub prerelease. If npm succeeds but GitHub release creation fails, verify npm integrity and recover the GitHub release separately. Existing npm versions cannot be overwritten. [npm trusted publisher expiry](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)
+Time a replacement entry for the approved publishing window. npm expires newly configured publishers if they miss their first-use deadline. Keep the GitHub repository variable `CTXFLOW_BETA_PUBLICATION` unset during preparation. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
-GitHub Actions use pinned first-party actions, a frozen pnpm lock, locked Rust dependencies, and independent checksum and provenance verification. Review the relevant upstream release and rerun CI when updating an action pin.
+After separate tag and publication approval, annotate the exact verified `master` commit as `v0.2.0-beta.1` and push the tag. Enable `CTXFLOW_BETA_PUBLICATION` and dispatch **Prepare or publish beta** from `master` with that tag, its attested CI run ID and `publish=true`. The maintainer approves the `npm-beta` deployment. The workflow uses OIDC, publishes with `--tag beta`, checks the registry integrity and tag, then creates the GitHub prerelease. If npm succeeds and GitHub release creation fails, verify npm integrity and recover the GitHub prerelease separately.
+
+GitHub Actions use pinned actions, a frozen pnpm lock and locked Rust dependencies.

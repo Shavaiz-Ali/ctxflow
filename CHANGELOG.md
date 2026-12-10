@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased beta
+## 0.2.0-beta.1
+
+- Added workspace integration previews for Cursor IDE, Cursor CLI, and Google Antigravity.
+- Added project-scoped T3 Code MCP configuration and verified an explicit two-way handoff with standalone Codex.
+- Verified that a real Codex model can use branch-scoped context from MCP.
+- Clarified host verification and refresh status in setup and diagnostics, and protected read-only provider settings.
 
 - Added guided setup and redacted diagnostics.
 - Improved branch-aware startup ranking and source-referenced decision revision handling.
