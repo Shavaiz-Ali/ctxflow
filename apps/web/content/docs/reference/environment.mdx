@@ -1,0 +1,27 @@
+---
+title: "Environment Variables"
+description: "Understand the overrides used by the CLI, hooks, and daemon."
+---
+
+## Data location
+
+`CTXFLOW_DATA_DIR` sets the local data directory. Supply an absolute path and carry the same effective location into any generated MCP or hook setup.
+
+<CodeTabs labels="Shell|PowerShell">
+<Tab>
+<Command command='export CTXFLOW_DATA_DIR="$HOME/.local/share/ctxflow"' />
+</Tab>
+<Tab>
+<Command command='$env:CTXFLOW_DATA_DIR = Join-Path $env:LOCALAPPDATA "CtxFlow"' />
+</Tab>
+</CodeTabs>
+
+## Session and diagnostics
+
+| Variable | Purpose |
+| --- | --- |
+| `CTXFLOW_SESSION_ID` | Default session ID for applicable workflow and synchronization commands when no session option is given. |
+| `CTXFLOW_HOOK_PROFILE=1` | Emit timing and peak memory metrics for the hook worker on stderr. |
+| `CTXFLOW_DAEMON_BIN` | Override the native daemon executable for controlled diagnostics. |
+
+See [daemon diagnostics](/docs/troubleshooting/daemon).

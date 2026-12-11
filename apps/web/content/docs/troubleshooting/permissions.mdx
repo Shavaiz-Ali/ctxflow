@@ -1,0 +1,16 @@
+---
+title: "Permissions & Hooks"
+description: "Review project trust, approved lifecycle hooks, and local directory permissions."
+---
+
+## Approve the workspace
+
+Inspect the project files shown by setup. In Codex, review **/hooks**. In Claude Code, review workspace trust and MCP approval prompts. Restart the agent after approving a configuration.
+
+## Enable capture
+
+Run `ctxflow capture enable` if you want automatic capture for the registered checkout. Run `ctxflow capture disable` to stop it. Supported hook events carry session metadata and structured facts. Use explicit input for durable decisions.
+
+## Check private storage
+
+Use `ctxflow status` to see the directory. Unix requires owner-only permissions. On Windows, keep a private user directory with appropriate inherited ACLs. If the CLI reports a symbolic link in a managed configuration path, inspect and correct that path before retrying.

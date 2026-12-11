@@ -1,0 +1,33 @@
+---
+title: "Configuration"
+description: "Review project registration and the workspace files CtxFlow manages."
+---
+
+## Project registration
+
+`ctxflow init` creates or validates `.ctxflow/project.json` for the registered checkout. It records project identity and format version. Protect private paths and inspect the generated files before committing workspace configuration.
+
+## Provider settings
+
+| Provider | Project MCP configuration |
+| --- | --- |
+| Claude Code | `.mcp.json` |
+| Codex | `.codex/config.toml` |
+| Cursor preview | `.cursor/mcp.json` |
+| Antigravity preview | `.agents/mcp_config.json` |
+| T3 Code development | Project override in **Settings → Tools** |
+
+Use `ctxflow setup` to preview supported configuration and `ctxflow integrations` to inspect what is managed. Provider trust and MCP approval are host settings.
+
+## Capture settings
+
+Setup asks about automatic capture separately. Use `ctxflow capture enable` or `ctxflow capture disable` to change the project setting. See [permissions and hooks](/docs/troubleshooting/permissions).
+
+
+## Startup context budget
+
+The project setting `context.maxTokens` accepts integers from 256 to 4000.
+
+```sh
+ctxflow config set context.maxTokens 1200
+```

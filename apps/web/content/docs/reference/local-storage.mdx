@@ -1,0 +1,22 @@
+---
+title: "Local Storage (SQLite)"
+description: "Find the local data directory and understand what the SQLite database retains."
+---
+
+## Default locations
+
+| Platform | Data directory |
+| --- | --- |
+| Linux | Absolute `$XDG_DATA_HOME/ctxflow`, or `~/.local/share/ctxflow` |
+| macOS | `~/Library/Application Support/CtxFlow` |
+| Windows | CtxFlow under `%LOCALAPPDATA%` |
+
+Run `ctxflow status` to find the effective directory. An absolute `CTXFLOW_DATA_DIR` can override it.
+
+## Backups and permissions
+
+Use SQLite-aware backup procedures because SQLite may use WAL and SHM sidecars. On Unix, keep the directory owner-only and files mode 0600. On Windows, use private inherited permissions in a user profile. The database stores plaintext context.
+
+## Data removal
+
+Use `ctxflow context --json` to find record IDs. Run `ctxflow forget <entry-id>` and confirm to redact it from CtxFlow's resolved views. Copies in backups, exports, and earlier agent messages can still retain the content.

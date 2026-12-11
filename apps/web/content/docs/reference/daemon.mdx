@@ -1,0 +1,21 @@
+---
+title: "Daemon and Synchronization"
+description: "Understand local IPC, prompt-boundary refresh, and daemon recovery."
+---
+
+## Daemon lifecycle
+
+```sh
+ctxflow daemon start
+ctxflow sync status
+```
+
+Run the daemon in a separate terminal. Native packages prefer the Rust daemon. The daemon uses local IPC for watches. SQLite remains available for capture and restoration when the daemon is stopped.
+
+## Live delivery
+
+A registered project and active session lease bound the watch. The daemon sends event references. The adapter or MCP client pulls the relevant records and can acknowledge an offer. Supported hooks refresh at documented prompt boundaries.
+
+## Recovery
+
+Use `ctxflow daemon stop` to stop coordination. Check `ctxflow doctor` before restarting. If a native executable is blocked on Windows, use `ctxflow daemon start --node` and follow [daemon diagnostics](/docs/troubleshooting/daemon).

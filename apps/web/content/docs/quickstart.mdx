@@ -1,0 +1,46 @@
+---
+title: "Quickstart"
+description: "Install CtxFlow, connect your coding agents, and verify a local handoff."
+order: 2
+---
+
+## Install the CLI
+
+Use Git and Node.js 24.14 or later in the Node 24 line, or Node.js 26. Install either Claude Code or Codex and sign in through that host.
+
+```sh
+npm install -g @getctxflow/cli
+ctxflow --version
+```
+
+## Connect your agents
+
+From your Git checkout, run guided setup. Setup registers the project, previews the workspace files it will edit, and asks separately about automatic capture.
+
+```sh
+ctxflow setup
+ctxflow doctor
+```
+
+For Claude Code, review workspace trust and approve the project MCP server. For Codex, trust the worktree and review the project hooks in **/hooks**. Restart existing agent sessions after approval.
+
+<Callout title="Already managing the setup yourself?" icon="bolt">
+Run `ctxflow init` to register the checkout without selecting a provider. See [configuration](/docs/reference/configuration) for the managed files and capture settings.
+</Callout>
+
+## Verify a handoff
+
+Record a synthetic decision on your current branch and inspect the stored context.
+
+```sh
+ctxflow capture decision "Refresh tokens server-side" --reference ADR-001 --scope branch
+ctxflow context
+```
+
+Open another connected agent in the same checkout and branch. Ask it to call `ctxflow_list_context` and find the decision. If you're testing automatic startup delivery, start a fresh session and review the host's hook output separately from the explicit MCP result.
+
+## Next steps
+
+- [Understand capture and delivery](/docs/how-it-works)
+- [Choose an integration](/docs/integrations)
+- [Diagnose a failed connection](/docs/troubleshooting/connections)

@@ -1,0 +1,41 @@
+---
+title: "T3 Code"
+description: "Connect a T3 Code project override and verify the documented two-way Codex handoff."
+---
+
+<IntegrationStatus label="Development · Level 5 with Codex" />
+
+## Requirements
+
+Use a CtxFlow development build with T3 Code config export and a T3 Code project with a signed-in Codex provider. Use standalone Codex for the other side of the verified handoff.
+
+## Setup
+
+```sh
+ctxflow init
+ctxflow agent config t3code --json
+```
+
+In the target project's **Settings → Tools**, add the generated `contents.mcpServers.ctxflow` definition as a project override. Keep the command, project argument, and data directory together. Start a new thread with one CtxFlow MCP route.
+
+## Verify the connection
+
+Run `ctxflow doctor` in the checkout. In a new host session, look for the CtxFlow MCP tools and ask the agent to call `ctxflow_list_context` to retrieve a synthetic record saved in that checkout. Check the branch and confirm the returned text.
+
+## Supported capabilities
+
+In the real probe, T3 Code with Codex retrieved a decision and wrote a branch task. Standalone Codex retrieved the task and wrote a second decision. A new T3 Codex thread retrieved that second decision through MCP.
+
+### Verification limits
+
+Both directions used explicit MCP on the same branch and the Codex provider. T3 with Claude Code remains configuration-level. T3 delegates lifecycle behavior to the selected provider.
+
+## Troubleshooting
+
+Check the T3 project and worktree selection and the selected provider's sign-in. Remove the project override in T3 settings to disconnect it.
+
+## Related documentation
+
+- [Provider compatibility](/docs/integrations)
+- [Connection failures](/docs/troubleshooting/connections)
+- [Phase 8.1 verification report](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/phase-8.1-verification.md)
