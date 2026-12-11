@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
-const [archive, info, version] = process.argv.slice(2);
+const [archive, info, version, commit] = process.argv.slice(2);
 if (!archive || !info || !version) {
   throw new Error(
     "Supply an npm archive, npm pack JSON, and expected version.",
@@ -49,6 +49,8 @@ if (
   manifest.private !== undefined ||
   manifest.publishConfig?.access !== "public" ||
   manifest.publishConfig?.registry !== "https://registry.npmjs.org/" ||
+  manifest.publishConfig?.tag !==
+    (version.includes("-beta.") ? "beta" : undefined) ||
   manifest.license !== "Apache-2.0" ||
   manifest.repository?.url !== `git+${repository}.git` ||
   manifest.homepage !== `${repository}#readme` ||
@@ -94,6 +96,7 @@ for (const target of nativeTargets) {
   if (
     build.target !== target ||
     build.version !== version ||
+    (commit !== undefined && build.commit !== commit) ||
     build.size !== bytes.length ||
     build.sha256 !== createHash("sha256").update(bytes).digest("hex") ||
     (target !== "win32-x64" && !((files.get(binary) ?? 0) & 0o111))

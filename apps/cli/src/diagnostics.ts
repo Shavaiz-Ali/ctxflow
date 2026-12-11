@@ -16,7 +16,11 @@ import {
   packagedNativeBinary,
 } from "@ctxflow/daemon";
 import { verifySqlite } from "@ctxflow/storage";
-import { control, integrationState } from "./integrations.js";
+import {
+  automaticRefreshSupport,
+  control,
+  integrationState,
+} from "./integrations.js";
 import { adapters } from "./providers.js";
 
 function succeeds(action: () => unknown) {
@@ -115,8 +119,12 @@ export async function diagnosticReport(version: string) {
       return {
         provider: adapter.provider.id,
         detected: host.detected,
+        ...(adapter.hook.layout ? { providerVerification: "preview" } : {}),
         mcp: host.configuration,
         managedHooks: configured?.status ?? "unconfigured",
+        verificationLevel: configured?.verificationLevel ?? 0,
+        hostConnection: "unverified",
+        automaticRefresh: automaticRefreshSupport(adapter),
         approval: configured?.approval ?? "unconfigured",
       };
     });
@@ -155,6 +163,7 @@ export async function diagnosticReport(version: string) {
       },
       capture: automation?.enabled ?? null,
       replay: replay ?? null,
+      manualMcp: ["t3code"],
       providers,
     };
   } catch {

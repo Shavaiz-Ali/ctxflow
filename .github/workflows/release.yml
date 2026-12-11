@@ -23,10 +23,11 @@ jobs:
     if: >-
       github.repository == 'Shavaiz-Ali/ctxflow' && github.ref_type == 'branch' &&
       (github.ref_name == github.event.repository.default_branch ||
-       (!inputs.publish && github.ref_name == 'phase-7-release'))
+       (!inputs.publish && inputs.tag == '' && github.ref_name == 'phase-8.1-verification'))
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.verify.outputs.version }}
+      dist_tag: ${{ steps.verify.outputs.dist_tag }}
     permissions:
       contents: read
       actions: read
@@ -53,9 +54,12 @@ jobs:
           [[ "$VERIFIED_RUN" =~ ^[0-9]+$ ]]
           version=$(node -p 'require("./package.json").version')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          dist_tag=latest
+          if [[ "$version" == *-beta.* ]]; then dist_tag=beta; fi
           test "$(node -p 'require("./apps/cli/package.json").version')" = "$version"
           if [[ "$PUBLISH" == true || -n "$RELEASE_TAG" ]]; then
             test "$RELEASE_TAG" = "v$version"
+            test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
             test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           fi
           # Registry availability is independent of authenticated scope ownership.
@@ -68,7 +72,7 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" '
             .status == "completed" and .conclusion == "success" and
             .path == ".github/workflows/ci.yml" and .head_branch == $branch and .head_sha == $sha and
-            (.event == "workflow_dispatch" or (.event == "push" and $branch == "phase-7-release"))' <<<"$run" >/dev/null
+            .event == "workflow_dispatch"' <<<"$run" >/dev/null
           gh run download "$VERIFIED_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'ctxflow-*' --dir "$RUNNER_TEMP/native"
           for target in linux-x64 linux-arm64 darwin-arm64 darwin-x64 win32-x64; do
             directory="$RUNNER_TEMP/native/ctxflow-$target"
@@ -77,11 +81,14 @@ jobs:
             if [[ "$target" == "win32-x64" ]]; then binary+=.exe; fi
             for file in "$binary" "getctxflow-cli-$version.tgz"; do
               gh attestation verify "$directory/$file" --repo "$GITHUB_REPOSITORY" \
-                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-digest "$GITHUB_SHA"
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+                --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
             done
           done
           node scripts/assemble-beta.ts "$RUNNER_TEMP/native" "$RUNNER_TEMP/assembly" "$version" "$GITHUB_SHA"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+          echo "Verified $version for npm dist-tag $dist_tag from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Pack and inspect the exact public-ready archive
         env:
           VERSION: ${{ steps.verify.outputs.version }}
@@ -94,7 +101,7 @@ jobs:
             npm pkg delete private
             npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/beta"
           ) > "$RUNNER_TEMP/pack.json"
-          node scripts/verify-beta.ts "$RUNNER_TEMP/beta/$archive" "$RUNNER_TEMP/pack.json" "$VERSION"
+          node scripts/verify-beta.ts "$RUNNER_TEMP/beta/$archive" "$RUNNER_TEMP/pack.json" "$VERSION" "$GITHUB_SHA"
           (cd "$RUNNER_TEMP/beta" && sha256sum "$archive" > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -145,7 +152,14 @@ jobs:
           $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($checksum -cne "$digest  getctxflow-cli-$env:VERSION.tgz") { throw 'Unexpected release archive checksum' }
           $prefix = Join-Path $env:RUNNER_TEMP 'ctxflow beta install'
+          $upgrade = Join-Path $env:RUNNER_TEMP 'ctxflow upgrade fixture'
+          npm install --global --prefix $prefix --ignore-scripts --no-audit --no-fund '@getctxflow/cli@0.1.0'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/packed-upgrade.ts seed $prefix $upgrade $env:VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm install --global --prefix $prefix --ignore-scripts --no-audit --no-fund $archive
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/packed-upgrade.ts verify $prefix $upgrade $env:VERSION
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/packed-install.ts $prefix --native
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -153,11 +167,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $shim = if ($IsWindows) { Join-Path $prefix 'ctxflow.cmd' } else { Join-Path $prefix 'bin/ctxflow' }
           if (Test-Path -LiteralPath $shim) { throw 'The installed command survived npm uninstall' }
+          node tests/packed-upgrade.ts uninstalled $prefix $upgrade $env:VERSION
 
   publish:
     needs: [prepare, verify-candidate]
     if: >-
       inputs.publish && vars.CTXFLOW_BETA_PUBLICATION == 'enabled' &&
+      github.repository == 'Shavaiz-Ali/ctxflow' && github.ref_type == 'branch' &&
       github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     environment: npm-beta
@@ -179,24 +195,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
+          DIST_TAG: ${{ needs.prepare.outputs.dist_tag }}
         shell: bash
         run: |
           (cd prepared && sha256sum --strict --check SHA256SUMS)
           archive="getctxflow-cli-${RELEASE_TAG#v}.tgz"
-          # Plain npm install follows latest. Explicit semver prereleases use beta.
+          # Fail before publication if the runner cannot authenticate using npm OIDC.
+          npm_version=$(npm --version)
+          node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); if (!(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))))) process.exit(1)' "$npm_version"
           version="${RELEASE_TAG#v}"
-          dist_tag=latest
-          if [[ "$version" == *-beta.* ]]; then dist_tag=beta; fi
-          npm publish "prepared/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$dist_tag" --provenance
+          title=$(sed -n '1s/^# //p' docs/beta-release-notes.md)
+          [[ "$title" == "CtxFlow $RELEASE_TAG — "* ]]
+          npm publish "prepared/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$DIST_TAG" --provenance
           integrity="sha512-$(openssl dgst -sha512 -binary "prepared/$archive" | openssl base64 -A)"
           for attempt in {1..8}; do
             published=$(npm view "@getctxflow/cli@$version" dist.integrity --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
-            tagged=$(npm view @getctxflow/cli "dist-tags.$dist_tag" --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
+            tagged=$(npm view @getctxflow/cli "dist-tags.$DIST_TAG" --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
             if [[ "$published" == "\"$integrity\"" && "$tagged" == "\"$version\"" ]]; then break; fi
             sleep 5
           done
           test "$published" = "\"$integrity\""
           test "$tagged" = "\"$version\""
           gh release create "$RELEASE_TAG" "prepared/$archive" prepared/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "CtxFlow $RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" \
             --notes-file docs/beta-release-notes.md

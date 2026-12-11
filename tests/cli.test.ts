@@ -26,7 +26,10 @@ const options = () => ({
 
 it("offers help, version, initialization, status and doctor", async () => {
   expect((await cli("--help")).stdout).toMatch(/Usage: ctxflow/);
-  expect((await cli("--version")).stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
+  const { version } = JSON.parse(
+    readFileSync(new URL("../apps/cli/package.json", import.meta.url), "utf8"),
+  );
+  expect((await cli("--version")).stdout.trim()).toBe(version);
   expect((await cli("status")).stdout).toContain("Database: missing");
   await expect(cli("doctor")).rejects.toMatchObject({
     code: 1,
@@ -38,7 +41,8 @@ it("offers help, version, initialization, status and doctor", async () => {
   expect(status).toContain("Registered: yes");
   expect(status).toContain("Database: healthy (schema 5)");
   expect(status).toContain("Claude Code");
-  expect(status).toContain("connected no");
+  expect(status).toContain("managed installation no");
+  expect(status).toContain("host connection unverified");
   expect((await cli("doctor")).stdout).toContain("[OK] Local IPC");
   const { projectId } = JSON.parse(
     readFileSync(join(env.project, ".ctxflow", "project.json"), "utf8"),

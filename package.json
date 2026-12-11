@@ -2,7 +2,7 @@
   "name": "ctxflow-workspace",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "license": "Apache-2.0",
   "packageManager": "pnpm@11.25.0",
   "engines": {

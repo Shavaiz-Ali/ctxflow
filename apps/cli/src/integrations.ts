@@ -31,7 +31,7 @@ import {
   openStorage,
 } from "@ctxflow/storage";
 import type { Command } from "commander";
-import { adapters, findAdapter } from "./providers.js";
+import { adapters, findAdapter, providerChoices } from "./providers.js";
 
 type JsonObject = Record<string, unknown>;
 type FileState = { path: string; contents: string | null; mode: number };
@@ -41,6 +41,7 @@ type Plan = {
   hookExisted: boolean;
   mcpExisted: boolean;
   hookContainer: boolean;
+  hookVersionAdded?: boolean;
   emptyGroups: string[];
   mcpContainer: boolean;
   mcp: JsonObject;
@@ -78,11 +79,14 @@ export function initializeAndDescribe() {
   for (const adapter of adapters) {
     const info = adapter.inspect(project.workingPath);
     console.log(
-      `${adapter.provider.displayName}: ${info.detected ? "detected" : "executable not detected"} · hooks and MCP supported`,
+      `${adapter.provider.displayName}: ${info.detected ? "detected" : "executable not detected"} · ${adapter.hook.layout ? "workspace integration preview" : "hooks and MCP supported"}`,
     );
   }
   console.log(
     "Next: ctxflow setup, or ctxflow connect --all, ctxflow capture enable, and ctxflow doctor.",
+  );
+  console.log(
+    "For T3 Code project MCP settings, run ctxflow agent config t3code.",
   );
   return project;
 }
@@ -144,11 +148,40 @@ function jsonEdit(
 
 function hookEdit(
   file: FileState,
+  layout: AgentAdapter["hook"]["layout"],
   plan: Plan,
   install: boolean,
   conflicts: string[],
 ): Edit {
   const root = json(file);
+  if (layout === "antigravity") {
+    // Antigravity groups handlers by owner at the root. Preserve an edited
+    // group and refuse to take over a group maintained outside CtxFlow.
+    const expected = Object.fromEntries(
+      Object.entries(plan.groups).map(([event, group]) => [event, group.hooks]),
+    );
+    if (install && root.ctxflow === undefined && containsHookWorker(root))
+      throw new Error(
+        `An existing Antigravity hook already references CtxFlow in ${file.path}.`,
+      );
+    if (
+      root.ctxflow !== undefined &&
+      !isDeepStrictEqual(root.ctxflow, expected)
+    ) {
+      if (install)
+        throw new Error(
+          `The ctxflow hook group has different settings in ${file.path}.`,
+        );
+      conflicts.push("ctxflow hook group was edited");
+      return { ...file, next: file.contents };
+    }
+    const changed = install
+      ? root.ctxflow === undefined
+      : root.ctxflow !== undefined;
+    if (install) root.ctxflow = expected;
+    else delete root.ctxflow;
+    return jsonEdit(file, root, changed, plan.hookExisted);
+  }
   const hooks = root.hooks === undefined ? {} : object(root.hooks);
   let changed = false;
   for (const [event, group] of Object.entries(plan.groups)) {
@@ -156,6 +189,28 @@ function hookEdit(
     if (!Array.isArray(groups))
       throw new Error(`Invalid hook groups for ${event} in ${file.path}.`);
     const expected = (group.hooks as unknown[])[0];
+    if (layout === "cursor") {
+      const matching = groups.findIndex((candidate) =>
+        isDeepStrictEqual(candidate, expected),
+      );
+      if (install && matching === -1) {
+        if (containsHookWorker(groups))
+          throw new Error(
+            `An existing Cursor ${event} hook already references CtxFlow in ${file.path}.`,
+          );
+        hooks[event] = [...groups, expected];
+        changed = true;
+      } else if (!install && matching !== -1) {
+        const updated = groups.filter((_, index) => index !== matching);
+        if (updated.length || plan.emptyGroups.includes(event))
+          hooks[event] = updated;
+        else delete hooks[event];
+        changed = true;
+      } else if (!install && file.contents !== null) {
+        conflicts.push(`${event} hook was missing or edited`);
+      }
+      continue;
+    }
     const matching = groups.findIndex(
       (candidate) =>
         candidate &&
@@ -185,6 +240,25 @@ function hookEdit(
   }
   if (Object.keys(hooks).length || plan.hookContainer) root.hooks = hooks;
   else delete root.hooks;
+  if (layout === "cursor") {
+    if (install && root.version !== undefined && root.version !== 1)
+      throw new Error(
+        `Unsupported Cursor hook configuration version in ${file.path}.`,
+      );
+    if (install && root.version === undefined) {
+      root.version = 1;
+      changed = true;
+    } else if (
+      !install &&
+      plan.hookVersionAdded &&
+      root.version === 1 &&
+      !conflicts.length &&
+      !Object.keys(hooks).length
+    ) {
+      delete root.version;
+      changed = true;
+    }
+  }
   return jsonEdit(file, root, changed, plan.hookExisted);
 }
 
@@ -273,10 +347,35 @@ function apply(path: string, contents: string | null, mode: number) {
   }
 }
 
+function verifyEdits(edits: Edit[]) {
+  // Atomic replacement can bypass a file's read-only bit on Unix. Respect
+  // that bit explicitly and recheck it after the user approves the preview.
+  for (const edit of edits) {
+    const current = readFile(edit.path);
+    if (current.contents !== edit.contents || current.mode !== edit.mode)
+      throw new Error(
+        "Configuration changed after preview. Run the command again.",
+      );
+    if (edit.next !== edit.contents && (current.mode & 0o222) === 0)
+      throw new Error(`Configuration is read-only at ${edit.path}.`);
+  }
+}
+
 const hookScript = fileURLToPath(new URL("./hook.js", import.meta.url));
 const serverScript = fileURLToPath(
   new URL("../../../packages/mcp-server/dist/bin.js", import.meta.url),
 );
+
+function containsHookWorker(value: unknown, depth = 0): boolean {
+  if (typeof value === "string")
+    return /[\\/]apps[\\/]cli[\\/]dist[\\/]hook\.js(?:$|['"\s])/i.test(value);
+  return (
+    !!value &&
+    typeof value === "object" &&
+    depth < 7 &&
+    Object.values(value).some((part) => containsHookWorker(part, depth + 1))
+  );
+}
 
 function planIntegration(
   adapter: AgentAdapter,
@@ -323,35 +422,37 @@ function planIntegration(
       hookConfig.hooks === undefined ? {} : object(hookConfig.hooks);
     // Without the original ownership record, never delete or duplicate a hook
     // that already points to a CtxFlow worker.
-    const stale = Object.values(hookGroups).some(
-      (value) =>
-        Array.isArray(value) &&
-        value.some((group) => {
-          if (!group || typeof group !== "object") return false;
-          const hooks = Reflect.get(group, "hooks");
-          return (
-            Array.isArray(hooks) &&
-            hooks.some(
-              (hook) =>
-                hook &&
-                typeof hook === "object" &&
-                [
-                  Reflect.get(hook, "command"),
-                  Reflect.get(hook, "commandWindows"),
-                  Reflect.get(hook, "args"),
-                ]
-                  .flat()
-                  .some(
-                    (part) =>
-                      typeof part === "string" &&
-                      /[\\/]apps[\\/]cli[\\/]dist[\\/]hook\.js(?:$|['"\s])/i.test(
-                        part,
+    const stale = adapter.hook.layout
+      ? containsHookWorker(hookConfig)
+      : Object.values(hookGroups).some(
+          (value) =>
+            Array.isArray(value) &&
+            value.some((group) => {
+              if (!group || typeof group !== "object") return false;
+              const hooks = Reflect.get(group, "hooks");
+              return (
+                Array.isArray(hooks) &&
+                hooks.some(
+                  (hook) =>
+                    hook &&
+                    typeof hook === "object" &&
+                    [
+                      Reflect.get(hook, "command"),
+                      Reflect.get(hook, "commandWindows"),
+                      Reflect.get(hook, "args"),
+                    ]
+                      .flat()
+                      .some(
+                        (part) =>
+                          typeof part === "string" &&
+                          /[\\/]apps[\\/]cli[\\/]dist[\\/]hook\.js(?:$|['"\s])/i.test(
+                            part,
+                          ),
                       ),
-                  ),
-            )
-          );
-        }),
-    );
+                )
+              );
+            }),
+        );
     if (stale)
       throw new Error(
         `An existing ${provider} hook points to CtxFlow without a managed installation record. Review the old CtxFlow hook before reconnecting.`,
@@ -381,6 +482,8 @@ function planIntegration(
       hookExisted: hookFile.contents !== null,
       mcpExisted: mcpFile.contents !== null,
       hookContainer: hookConfig.hooks !== undefined,
+      hookVersionAdded:
+        adapter.hook.layout === "cursor" && hookConfig.version === undefined,
       emptyGroups: Object.keys(hookGroups).filter(
         (event) =>
           Array.isArray(hookGroups[event]) &&
@@ -396,7 +499,7 @@ function planIntegration(
   }
   const conflicts: string[] = [];
   const edits = [
-    hookEdit(hookFile, plan, install, conflicts),
+    hookEdit(hookFile, adapter.hook.layout, plan, install, conflicts),
     mcpEdit(mcpFile, adapter, plan, install, conflicts),
   ];
   return {
@@ -465,7 +568,7 @@ async function changeIntegrations(
       ? [findAdapter(provider)]
       : [];
   if (!selected.length || selected.some((adapter) => !adapter))
-    throw new Error("Choose claude-code or codex.");
+    throw new Error(`Choose ${providerChoices}.`);
   const { directory, store, project } = control();
   try {
     if (
@@ -511,6 +614,10 @@ async function changeIntegrations(
         console.log(
           "  Review workspace trust and the project MCP server in Claude Code.",
         );
+      if (install && adapter.hook.layout)
+        console.log(
+          "  Review workspace trust, hooks, and the ctxflow MCP server in the host.",
+        );
       return [plan];
     });
     const changes = plans
@@ -522,6 +629,8 @@ async function changeIntegrations(
     )
       return true;
     if (!(await confirmed(options.yes))) return false;
+    const edits = plans.flatMap((plan) => plan.edits);
+    verifyEdits(edits);
     if (install) {
       // Commit the reversible record first. A process interruption leaves
       // a pending installation that a later connect or disconnect can repair.
@@ -546,12 +655,7 @@ async function changeIntegrations(
             "Integration changed after preview. Run the command again.",
           );
       }
-      for (const edit of plans.flatMap((plan) => plan.edits)) {
-        if (readFile(edit.path).contents !== edit.contents)
-          throw new Error(
-            "Configuration changed after preview. Run the command again.",
-          );
-      }
+      verifyEdits(edits);
       try {
         for (const edit of changes) {
           apply(edit.path, edit.next, edit.mode);
@@ -628,6 +732,7 @@ export function integrationState({
     projectId: project.id,
     worktree: project.workingPath,
     ...store.hooks.settings(project.id),
+    manualMcp: ["t3code"],
     providers: adapters.map((adapter) => {
       const row = recorded.find(
         (item) => item.provider === adapter.provider.id,
@@ -652,23 +757,45 @@ export function integrationState({
           status = "changed";
         }
       }
+      const host = adapter.inspect(project.workingPath);
       return {
         provider: adapter.provider.id,
+        ...(adapter.hook.layout ? { providerVerification: "preview" } : {}),
+        // The persisted status describes managed files. An MCP round trip
+        // through the provider is outside the scope of these local checks.
         status,
+        verificationLevel:
+          status === "connected" && host.configuration === "configured" ? 1 : 0,
+        hostConnection: "unverified" as const,
+        automaticRefresh: automaticRefreshSupport(adapter),
         approval: row?.ready ? "review-in-provider" : "unconfigured",
-        host: adapter.inspect(project.workingPath),
+        host,
         events: Object.keys(adapter.hook.events),
       };
     }),
   };
 }
 
+export function automaticRefreshSupport(adapter: AgentAdapter) {
+  if (adapter.provider.capabilities.liveSync) return "supported";
+  // Antigravity can format a PreInvocation refresh response. The actual
+  // host's consumption of that response still needs verification.
+  return adapter.hook.layout === "antigravity" ? "preview" : "unavailable";
+}
+
+function configurationSummary(
+  row: ReturnType<typeof integrationState>["providers"][number],
+) {
+  const hooks = row.status === "connected" ? "configured" : row.status;
+  return `hooks ${hooks} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh}`;
+}
+
 export function registerIntegrationCommands(program: Command) {
   program
     .command("setup")
     .description("Set up this project and connect selected coding agents")
-    .option("--agent <provider>", "Select claude-code or codex")
-    .option("--all", "Select both providers")
+    .option("--agent <provider>", `Select ${providerChoices}`)
+    .option("--all", "Select all supported providers")
     .option(
       "--yes",
       "Approve the configuration preview for the selected providers",
@@ -681,7 +808,7 @@ export function registerIntegrationCommands(program: Command) {
           (options.agent && options.all)
         )
           throw new Error(
-            "Choose --agent claude-code, --agent codex, or --all.",
+            `Choose --agent with one of ${providerChoices}, or --all.`,
           );
         const interactive =
           process.stdin.isTTY && process.stdout.isTTY && !options.yes;
@@ -710,7 +837,7 @@ export function registerIntegrationCommands(program: Command) {
           try {
             choice = (
               await prompt.question(
-                "Connect claude-code, codex, or all [skip]? ",
+                `Connect ${providerChoices}, or all [skip]? `,
               )
             )
               .trim()
@@ -719,7 +846,7 @@ export function registerIntegrationCommands(program: Command) {
             prompt.close();
           }
           if (choice && choice !== "all" && !findAdapter(choice))
-            throw new Error("Choose claude-code, codex, or all.");
+            throw new Error(`Choose ${providerChoices}, or all.`);
         }
         if (!choice) {
           console.log(
@@ -739,14 +866,10 @@ export function registerIntegrationCommands(program: Command) {
           const selected = integrationState(context).providers.filter(
             (row) => choice === "all" || row.provider === choice,
           );
-          ready = selected.every(
-            (row) =>
-              row.status === "connected" &&
-              row.host.configuration === "configured",
-          );
+          ready = selected.every((row) => row.verificationLevel === 1);
           for (const row of selected)
             console.log(
-              `${row.provider} — ${row.status}. Review approval in the agent.`,
+              `${row.provider}: ${configurationSummary(row)}. Review approval in the agent.`,
             );
         } finally {
           context.store.close();
@@ -772,7 +895,7 @@ export function registerIntegrationCommands(program: Command) {
   for (const action of ["connect", "disconnect"]) {
     program
       .command(`${action} [provider]`)
-      .option("--all", "Apply to both providers")
+      .option("--all", "Apply to all supported providers")
       .option("--yes", "Approve the displayed project configuration changes")
       .description(
         `${action === "connect" ? "Install" : "Remove"} managed project hooks and MCP configuration`,
@@ -797,8 +920,11 @@ export function registerIntegrationCommands(program: Command) {
           );
           for (const provider of result.providers)
             console.log(
-              `${provider.provider}: ${provider.status} | Approval: ${provider.approval} | ${JSON.stringify(provider.host)} | ${provider.events.join(", ")}`,
+              `${provider.provider}: ${configurationSummary(provider)} | approval ${provider.approval}`,
             );
+          console.log(
+            "t3code: project MCP managed in T3 Code | host connection unverified",
+          );
         }
       } finally {
         store.close();

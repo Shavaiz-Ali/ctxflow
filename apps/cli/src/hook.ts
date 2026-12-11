@@ -1,6 +1,9 @@
 import { isAbsolute } from "node:path";
 import {
+  antigravityContext,
   decodeHook,
+  decodeWorkspaceHook,
+  type HookProvider,
   type HookTiming,
   promptSubmitOutput,
   providerHookEvents,
@@ -24,7 +27,8 @@ async function main() {
     process.argv.slice(2);
   if (!supportedNode()) throw new Error("Unsupported Node major.");
   if (
-    (provider !== "codex" && provider !== "claude-code") ||
+    !provider ||
+    !Object.hasOwn(providerHookEvents, provider) ||
     !workspace ||
     !isAbsolute(workspace) ||
     !directory ||
@@ -34,7 +38,8 @@ async function main() {
     !event
   )
     return;
-  const events = providerHookEvents[provider];
+  const hookProvider = provider as HookProvider;
+  const events = providerHookEvents[hookProvider];
   if (!Object.hasOwn(events, event)) return;
 
   // A stalled pipe or oversized frame cannot keep an agent waiting through
@@ -58,14 +63,24 @@ async function main() {
   }
   timing?.("stdin", performance.now() - waiting);
   const parsing = performance.now();
-  const payload: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  const payload: unknown = JSON.parse(
+    Buffer.concat(chunks)
+      .toString("utf8")
+      .replace(/^\uFEFF/u, ""),
+  );
   if (
     !payload ||
     typeof payload !== "object" ||
-    Reflect.get(payload, "hook_event_name") !== event
+    Reflect.get(
+      payload,
+      provider === "antigravity" ? "hookEventName" : "hook_event_name",
+    ) !== event
   )
     return;
-  const delivery = decodeHook(provider, events, payload);
+  const delivery =
+    hookProvider === "cursor" || hookProvider === "antigravity"
+      ? decodeWorkspaceHook(hookProvider, event, payload)
+      : decodeHook(hookProvider, events, payload);
   timing?.("payloadParsing", performance.now() - parsing);
   if (!delivery) return;
   const loading = performance.now();
@@ -82,13 +97,20 @@ async function main() {
       delivery,
       timing,
     );
-    if (!output) return;
+    if (!output) {
+      if (hookProvider === "antigravity") process.stdout.write("{}\n");
+      return;
+    }
     const formatting = performance.now();
     const message =
       JSON.stringify(
-        event === "SessionStart"
-          ? sessionStartOutput(output.text)
-          : promptSubmitOutput(output.text),
+        hookProvider === "cursor"
+          ? { additional_context: output.text }
+          : hookProvider === "antigravity"
+            ? antigravityContext(output.text)
+            : event === "SessionStart"
+              ? sessionStartOutput(output.text)
+              : promptSubmitOutput(output.text),
       ) + "\n";
     timing?.("hostFormat", performance.now() - formatting);
     const writing = performance.now();

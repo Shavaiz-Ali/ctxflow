@@ -50,11 +50,15 @@ export function inspectAgent(
   projectRoot: string,
   configuration: AdapterConfiguration,
   checkVersion: boolean,
+  executableName = provider.id === "claude-code" ? "claude" : provider.id,
+  installationDirectories: readonly string[] = [],
 ): AdapterStatus {
-  const executableName = provider.id === "claude-code" ? "claude" : provider.id;
   const extensions =
     process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
-  for (const directory of (process.env.PATH ?? "").split(delimiter)) {
+  for (const directory of [
+    ...(process.env.PATH ?? "").split(delimiter),
+    ...installationDirectories,
+  ]) {
     if (!isAbsolute(directory)) continue;
     for (const extension of extensions) {
       const candidate = join(directory, executableName + extension);
