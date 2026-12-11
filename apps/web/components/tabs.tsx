@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  Tabs as TabsRoot,
   TabsList,
   TabsPanel,
+  Tabs as TabsRoot,
   TabsTab,
 } from "@ui-sdk/react/tabs";
 import { Children, type ReactNode } from "react";

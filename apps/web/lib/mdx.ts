@@ -1,6 +1,6 @@
 import GithubSlugger from "github-slugger";
-import { toString as nodeText } from "mdast-util-to-string";
 import type { Root } from "mdast";
+import { toString as nodeText } from "mdast-util-to-string";
 
 export function remarkDocumentation() {
   return (tree: Root) => {

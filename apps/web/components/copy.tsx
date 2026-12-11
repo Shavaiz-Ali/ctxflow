@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Copy as CopyIcon } from "lucide-react";
-import { ScrollRegion } from "./scroll-region";
 import {
   type ComponentProps,
   isValidElement,
@@ -10,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ScrollRegion } from "./scroll-region";
 
 export function Copy({ value }: { value: string }) {
   const [status, setStatus] = useState("");
