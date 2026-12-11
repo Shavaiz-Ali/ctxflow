@@ -1,6 +1,6 @@
 # Release candidate installation
 
-CtxFlow stages `@getctxflow/cli` and exposes the `ctxflow` executable. The upcoming candidate is `0.2.0-beta.1` and targets the npm `beta` dist-tag. The public `latest` dist-tag points to `0.1.0`.
+CtxFlow stages `@getctxflow/cli` and exposes the `ctxflow` executable. The upcoming candidate is `0.2.0-beta.2` and targets the npm `beta` dist-tag. The public `latest` dist-tag points to `0.1.0`.
 
 ## Build and install the candidate
 
@@ -13,7 +13,7 @@ node scripts/stage-release.ts ./release-stage
 cd release-stage
 npm pack --ignore-scripts
 cd ..
-npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.2.0-beta.1.tgz
+npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.2.0-beta.2.tgz
 ctxflow --version
 ```
 
@@ -71,6 +71,6 @@ On npmjs.com, open `@getctxflow/cli` → **Settings** → **Trusted publishing**
 
 Time a replacement entry for the approved publishing window. npm expires newly configured publishers if they miss their first-use deadline. Keep the GitHub repository variable `CTXFLOW_BETA_PUBLICATION` unset during preparation. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
-After separate tag and publication approval, annotate the exact verified `master` commit as `v0.2.0-beta.1` and push the tag. Enable `CTXFLOW_BETA_PUBLICATION` and dispatch **Prepare or publish beta** from `master` with that tag, its attested CI run ID and `publish=true`. The maintainer approves the `npm-beta` deployment. The workflow uses OIDC, publishes with `--tag beta`, checks the registry integrity and tag, then creates the GitHub prerelease. If npm succeeds and GitHub release creation fails, verify npm integrity and recover the GitHub prerelease separately.
+After separate tag and publication approval, annotate the exact verified `master` commit as `v0.2.0-beta.2` and push the tag. Enable `CTXFLOW_BETA_PUBLICATION` and dispatch **Prepare or publish beta** from `master` with that tag, its attested CI run ID and `publish=true`. The maintainer approves the `npm-beta` deployment. The workflow uses OIDC, publishes with `--tag beta`, checks the registry integrity and tag, then creates the GitHub prerelease. If npm succeeds and GitHub release creation fails, verify npm integrity and recover the GitHub prerelease separately.
 
 GitHub Actions use pinned actions, a frozen pnpm lock and locked Rust dependencies.

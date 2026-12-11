@@ -101,6 +101,7 @@ jobs:
             npm pkg delete private
             npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/beta"
           ) > "$RUNNER_TEMP/pack.json"
+          (cd "$RUNNER_TEMP/beta" && bash "$GITHUB_WORKSPACE/scripts/verify-release-archive.sh" "./$archive")
           node scripts/verify-beta.ts "$RUNNER_TEMP/beta/$archive" "$RUNNER_TEMP/pack.json" "$VERSION" "$GITHUB_SHA"
           (cd "$RUNNER_TEMP/beta" && sha256sum "$archive" > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -206,7 +207,8 @@ jobs:
           version="${RELEASE_TAG#v}"
           title=$(sed -n '1s/^# //p' docs/beta-release-notes.md)
           [[ "$title" == "CtxFlow $RELEASE_TAG — "* ]]
-          npm publish "prepared/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$DIST_TAG" --provenance
+          bash scripts/verify-release-archive.sh "./prepared/$archive"
+          npm publish "./prepared/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$DIST_TAG" --provenance
           integrity="sha512-$(openssl dgst -sha512 -binary "prepared/$archive" | openssl base64 -A)"
           for attempt in {1..8}; do
             published=$(npm view "@getctxflow/cli@$version" dist.integrity --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)

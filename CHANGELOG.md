@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-beta.2
+
+- Corrected the npm workflow to validate and publish an explicit local tarball path. The beta.1 tag records an unpublished candidate.
+
 ## 0.2.0-beta.1
 
 - Added workspace integration previews for Cursor IDE, Cursor CLI, and Google Antigravity.
