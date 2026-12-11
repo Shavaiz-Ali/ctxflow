@@ -1,0 +1,22 @@
+---
+title: "Daemon Diagnostics"
+description: "Compare local storage health with the status of live coordination."
+---
+
+## Inspect live status
+
+```sh
+ctxflow sync status
+ctxflow sessions
+ctxflow doctor
+```
+
+Check which daemon backend is active and whether the expected session and branch are present. Test `ctxflow context` separately to confirm the record exists in SQLite.
+
+## Restart coordination
+
+Stop the daemon using `ctxflow daemon stop`, then start it in a separate terminal with `ctxflow daemon start`. Reopen the host or submit a new prompt at a supported boundary. Recheck any remaining warnings with `ctxflow sync conflicts`.
+
+## Collect host-side evidence
+
+Check hook approval and execution in the host. Use `CTXFLOW_HOOK_PROFILE=1` when investigating hook timings. Review `ctxflow doctor --report` before sharing a diagnostic report.

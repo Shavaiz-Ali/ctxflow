@@ -1,0 +1,40 @@
+---
+title: "Claude Code"
+description: "Connect Claude Code workspace hooks and the local CtxFlow MCP server."
+---
+
+<IntegrationStatus label="Supported · Level 3 delivery" />
+
+## Requirements
+
+Use a supported CtxFlow CLI and a Claude Code installation signed into its host account. Open the target Git checkout in Claude Code.
+
+## Setup
+
+```sh
+ctxflow setup --agent claude-code
+```
+
+Review the proposed hook and project MCP edits. Claude Code uses `.mcp.json` for the project MCP server. Review workspace trust, approve the server if prompted, and start a new session.
+
+## Verify the connection
+
+Run `ctxflow doctor` in the checkout. In a new host session, look for the CtxFlow MCP tools and ask the agent to call `ctxflow_list_context` to retrieve a synthetic record saved in that checkout. Check the branch and confirm the returned text.
+
+## Supported capabilities
+
+Supported hooks register sessions and deliver scoped context at documented boundaries when automatic capture is enabled. Use approved MCP tools to list context or save a structured record.
+
+### Verification limits
+
+Real-host fixture-based tests demonstrated delivery. The Phase 8.1 environment found Claude Code signed out, so that run did not establish signed-in model consumption.
+
+## Troubleshooting
+
+If tools are missing, approve the project server and reopen the session. If explicit retrieval works but startup context is missing, inspect hook approval and the project capture setting.
+
+## Related documentation
+
+- [Provider compatibility](/docs/integrations)
+- [Connection failures](/docs/troubleshooting/connections)
+- [Phase 8.1 verification report](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/phase-8.1-verification.md)

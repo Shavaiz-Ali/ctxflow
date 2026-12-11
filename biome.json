@@ -6,7 +6,9 @@
       "!!**/.local",
       "!!**/coverage",
       "!!**/target",
-      "!!**/pnpm-lock.yaml"
+      "!!**/pnpm-lock.yaml",
+      "!!apps/web/.next",
+      "!!apps/web/next-env.d.ts"
     ]
   },
   "formatter": {

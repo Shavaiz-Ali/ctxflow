@@ -1,0 +1,18 @@
+---
+title: "Connection Failures"
+description: "Diagnose absent MCP tools, startup errors, and mismatched checkout scope."
+---
+
+## Verify the workspace
+
+Run `ctxflow status` and verify the registered checkout. Check the editor or terminal's worktree and branch. Confirm the host process can resolve the generated server command.
+
+## Review host approval
+
+Open the provider's MCP settings, trust the workspace, and approve the configured server when prompted. Start a fresh session and inspect the available tools. Keep one project MCP route per thread.
+
+## Isolate the failure
+
+Ask the agent to call `ctxflow_list_context`. If it succeeds but does not return an expected record, inspect `ctxflow context`, the branch, and the data directory used by the server. If the managed files are stale after moving the checkout, disconnect the managed entry and reconnect in the intended checkout.
+
+See the [provider guides](/docs/integrations) for host-specific checks.

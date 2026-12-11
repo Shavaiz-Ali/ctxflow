@@ -1,0 +1,33 @@
+---
+title: "How It Works"
+description: "Follow context from a coding agent through local storage and back into another session."
+order: 3
+---
+
+## Capture
+
+CtxFlow accepts structured records from explicit CLI input and approved MCP tools. Opt-in lifecycle hooks can register sessions and collect structured tool metadata at supported boundaries. Prompts, transcript contents, and file bodies stay outside automatic capture.
+
+## Local data flow
+
+```text
+CLI capture / approved MCP write / opted-in lifecycle hook
+                             |
+                             v
+                  local SQLite storage
+                             |
+               project and branch selection
+                             |
+                             v
+                 approved host reads context
+```
+
+The daemon can coordinate local watches and delivery through IPC. SQLite remains available for capture and restoration while the daemon is stopped.
+
+## Delivery
+
+Context is selected for the registered project and applicable branch. Supported hooks can return scoped context at startup or a later prompt boundary. An approved host can also explicitly call `ctxflow_list_context`. A host-side acknowledgment records delivery evidence. A model response is a separate verification step.
+
+## Local boundaries
+
+CtxFlow has no cloud transport. Host approvals govern tool access and any content a host forwards to a model. See [local storage](/docs/reference/local-storage) and [daemon synchronization](/docs/reference/daemon).

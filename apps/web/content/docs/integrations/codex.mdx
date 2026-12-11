@@ -1,0 +1,40 @@
+---
+title: "Codex CLI"
+description: "Configure Codex lifecycle hooks and retrieve branch context through MCP."
+---
+
+<IntegrationStatus label="Supported · Level 4 explicit MCP" />
+
+## Requirements
+
+Use a supported CtxFlow CLI and a signed-in Codex CLI. Use the same Git branch in both environments when testing branch context.
+
+## Setup
+
+```sh
+ctxflow setup --agent codex
+```
+
+Review `.codex/config.toml` for project MCP configuration and `.codex/hooks.json` for hook registration. Trust the project and review **/hooks** before starting a fresh session.
+
+## Verify the connection
+
+Run `ctxflow doctor` in the checkout. In a new host session, look for the CtxFlow MCP tools and ask the agent to call `ctxflow_list_context` to retrieve a synthetic record saved in that checkout. Check the branch and confirm the returned text.
+
+## Supported capabilities
+
+Codex can explicitly call the project MCP server. With capture enabled and hooks trusted, supported lifecycle boundaries can register sessions and return scoped context.
+
+### Verification limits
+
+The real model probe reproduced a synthetic branch-specific fact after an explicit MCP call. Fixture-driven tests exercised lifecycle delivery separately.
+
+## Troubleshooting
+
+Check project trust, **/hooks**, the active Git branch, and the MCP tool list. If two MCP entries exist in the thread, select one project route.
+
+## Related documentation
+
+- [Provider compatibility](/docs/integrations)
+- [Connection failures](/docs/troubleshooting/connections)
+- [Phase 8.1 verification report](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/phase-8.1-verification.md)

@@ -1,0 +1,26 @@
+---
+title: "Windows Compatibility"
+description: "Run CtxFlow from PowerShell and recover when native execution is blocked."
+---
+
+## Install on Windows
+
+Use Git, supported Node.js, and the public npm package. The native release includes Windows x64. Commands use the same CtxFlow flags across supported operating systems.
+
+```powershell
+npm install -g @getctxflow/cli
+ctxflow --version
+ctxflow doctor
+```
+
+## Recover from native launch restrictions
+
+Windows application control can block a bundled executable. Use the Node compatibility backend for the local daemon when appropriate.
+
+```powershell
+ctxflow daemon start --node
+```
+
+## Check the data directory
+
+The default is CtxFlow under `%LOCALAPPDATA%`. Run `ctxflow status` to confirm the path and use a private directory when overriding `CTXFLOW_DATA_DIR`. The local daemon uses a named pipe. See [daemon diagnostics](/docs/troubleshooting/daemon).

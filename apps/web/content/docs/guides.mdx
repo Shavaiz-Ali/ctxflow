@@ -1,0 +1,16 @@
+---
+title: "Guides"
+description: "Practical workflows for starting a project and maintaining context across sessions."
+---
+
+## Start with one checkout
+
+<LinkCard icon="bolt" title="Quickstart" href="/docs/quickstart" description="Install, connect a host, and verify a handoff." />
+
+## Switch between agents
+
+Run the two agents in the same Git checkout and branch. Record a decision with a source reference, then use the destination agent's approved MCP tools to retrieve it. Review [project and branch scope](/docs/core-concepts) before sharing a project-wide constraint.
+
+## Inspect recorded context
+
+Run `ctxflow context` to see current evidence. Run `ctxflow status` to find the active data directory. Use [daemon diagnostics](/docs/troubleshooting/daemon) when SQLite retrieval works but live updates are missing.

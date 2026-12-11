@@ -1,0 +1,25 @@
+---
+title: "Common Issues"
+description: "Use the local diagnostics to identify the failing step."
+---
+
+## Start with diagnostics
+
+```sh
+ctxflow doctor
+ctxflow status
+ctxflow integrations
+```
+
+`doctor` reports local checks and actionable messages. `integrations` describes managed configuration. Check the host separately for workspace trust and tool approvals.
+
+## Find the matching guide
+
+- Tools are missing or a host rejects the connection → [Connection failures](/docs/troubleshooting/connections)
+- Explicit retrieval works but events lag → [Daemon diagnostics](/docs/troubleshooting/daemon)
+- A hook was skipped or denied → [Permissions and hooks](/docs/troubleshooting/permissions)
+- Native executable blocked on Windows → [Windows compatibility](/docs/troubleshooting/windows)
+
+## Share a diagnostic report
+
+Run `ctxflow doctor --report`. Review the generated redacted JSON before posting it to an issue.

@@ -1,0 +1,64 @@
+---
+title: "CLI Reference"
+description: "Inspect projects, manage connections, record context, and diagnose the CLI."
+---
+
+## Project and provider commands
+
+| Command | Purpose |
+| --- | --- |
+| `ctxflow init` | Register the current checkout. |
+| `ctxflow setup` | Walk through project registration, provider setup, and the capture choice. |
+| `ctxflow status --json` | Print machine-readable project and storage status. |
+| `ctxflow integrations` | Inspect managed provider configuration. Use `--json` for structured output. |
+| `ctxflow connect [provider]` | Preview and apply managed connection entries after approval. |
+| `ctxflow disconnect [provider]` | Remove managed integration entries while retaining context. |
+| `ctxflow agent config <provider> --json` | Print generated project MCP configuration. |
+| `ctxflow config set context.maxTokens <value>` | Set the startup context budget to an integer from 256 to 4000. |
+
+### Setup and connection options
+
+Use `setup --agent <provider>` to select one host or `setup --all` to select the supported providers for your release. `--yes` approves the displayed edits. `--capture` explicitly enables automatic capture. Connect and disconnect accept a provider name or `--all`, and `--yes` when approving the displayed changes in automation.
+
+## Context and workflow
+
+| Command | Purpose |
+| --- | --- |
+| `ctxflow capture <category> <content>` | Save a structured record. |
+| `ctxflow capture enable` / `ctxflow capture disable` / `ctxflow capture status` | Enable, disable, or inspect automatic capture for the current project. |
+| `ctxflow context` / `ctxflow records` | Inspect relevant context or normalized automatic hook receipts. |
+| `ctxflow branches` / `ctxflow sessions` | Review tracked branches, worktrees, or sessions. |
+| `ctxflow snapshot` / `ctxflow checkpoints` | Save or inspect progress checkpoints. |
+| `ctxflow handoff` / `ctxflow resume` | Record or retrieve a handoff. |
+| `ctxflow forget <entry-id>` | Confirm logical removal of an entry. |
+
+### Record and retrieval options
+
+Use `capture --scope <scope>` with project, branch, or session. The branch flag is `-b, --branch <branch>`. Link evidence with `--reference <text>`, attach an active session with `--session <id>`, or set the reported provider with `--source <provider>`. Tasks can use `--task-state pending` or `--task-state completed`.
+
+Use `context --history` for recorded branch events, `--all-branches` for an overview, or `--session <id>` for a session. `context`, `records`, and `checkpoints` support `--limit`, `--offset`, `--branch`, and `--json`. `handoff --to <provider>` sets the intended provider and `resume --handoff <id>` selects an exact handoff.
+
+## Diagnostics and live delivery
+
+| Command | Purpose |
+| --- | --- |
+| `ctxflow doctor --report` | Print a redacted report for review. |
+| `ctxflow daemon start` / `ctxflow daemon stop` | Start or stop local coordination. |
+| `ctxflow sync status` | Inspect live synchronization and daemon state. |
+| `ctxflow sync pause` / `ctxflow sync resume` | Pause or resume automatic refresh. |
+| `ctxflow sync lease <seconds>` | Set the lease duration for new session observations, from 60 to 14400 seconds. |
+| `ctxflow sync events` / `ctxflow sync conflicts` | Inspect recorded events or coordination warnings. |
+| `ctxflow sync pull` / `ctxflow sync ack <offer>` | Pull scoped changes or acknowledge an offer for the session. |
+| `ctxflow sync dismiss <warning>` | Dismiss a coordination warning. |
+
+### Daemon and synchronization options
+
+Use `daemon start --native` to require the Rust daemon or `daemon start --node` for the compatibility backend. `--watch-worktree <path>` watches HEAD changes in a registered worktree with the native backend. `sync events --after <sequence>` starts after a sequence and `--watch` waits for one scoped notice page. `sync pull` accepts session or branch selectors. Acknowledgements can specify `--session <id>`.
+
+For exact flags and available provider IDs, use the help output from the version you've installed.
+
+```sh
+ctxflow --help
+ctxflow setup --help
+ctxflow sync --help
+```

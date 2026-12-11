@@ -1,0 +1,33 @@
+---
+title: "Integrations"
+description: "Connect an agent and understand what has been verified for each host."
+---
+
+## Provider compatibility
+
+<CompatibilityTable>
+  <thead>
+    <tr><th scope="col">Provider</th><th scope="col">Availability</th><th scope="col">Verification</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row"><a href="/docs/integrations/claude-code">Claude Code</a></th><td>Public v0.1.0</td><td>Level 3 · delivery</td></tr>
+    <tr><th scope="row"><a href="/docs/integrations/codex">Codex CLI</a></th><td>Public v0.1.0</td><td>Level 4 · explicit MCP consumption</td></tr>
+    <tr><th scope="row"><a href="/docs/integrations/cursor">Cursor IDE and CLI</a></th><td>Development preview</td><td>Level 1 · configuration</td></tr>
+    <tr><th scope="row"><a href="/docs/integrations/antigravity">Google Antigravity</a></th><td>Development preview</td><td>Level 1 · configuration</td></tr>
+    <tr><th scope="row"><a href="/docs/integrations/t3-code">T3 Code with Codex</a></th><td>Development</td><td>Level 5 · two-way explicit MCP handoff</td></tr>
+  </tbody>
+</CompatibilityTable>
+
+## Releases and verification
+
+Claude Code and Codex are available in the public v0.1.0 CLI. Cursor, Antigravity, and T3 Code guides describe development integrations on the repository's master branch. The npm latest tag is v0.1.0.
+
+Configuration verification checks managed settings. Delivery evidence shows that a host received context. Model-consumption evidence requires a real model response demonstrating use of a fact retrieved from CtxFlow.
+
+## Connect a provider
+
+- [Claude Code](/docs/integrations/claude-code)
+- [Codex CLI](/docs/integrations/codex)
+- [Cursor](/docs/integrations/cursor)
+- [Google Antigravity](/docs/integrations/antigravity)
+- [T3 Code](/docs/integrations/t3-code)

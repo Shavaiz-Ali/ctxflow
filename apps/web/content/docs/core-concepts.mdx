@@ -1,0 +1,24 @@
+---
+title: "Core Concepts"
+description: "Understand projects, branches, records, sessions, and handoffs."
+order: 4
+---
+
+## Projects and branches
+
+CtxFlow registers a canonical checkout. Linked Git worktrees can share project records while their branch records stay scoped. Independent clones have separate project identities. If a branch is observed as deleted and later recreated under the same name, CtxFlow can track a new branch identity.
+
+## Records and scope
+
+A decision, constraint, task, or issue is a structured record. Select **branch** for context tied to the current line of work and **project** for wider context. Use a stable source reference when recording related evidence or revisions.
+
+### Explicit and automatic capture
+
+Use CLI capture or an approved MCP write for a decision you want the next agent to see. Opt-in lifecycle hooks record supported host events and structured facts.
+
+## Sessions and handoffs
+
+A session associates provider activity with the registered project. Leases and cursors help coordinate live delivery. Handoffs preserve references to stored evidence for the next session. Review current context through `ctxflow context`.
+
+- [CLI commands](/docs/reference/cli)
+- [Synchronization](/docs/reference/daemon)

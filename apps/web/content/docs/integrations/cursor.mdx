@@ -1,0 +1,40 @@
+---
+title: "Cursor"
+description: "Connect the Cursor IDE or CLI on a development build and understand the preview boundaries."
+---
+
+<IntegrationStatus label="Preview · Level 1 configuration" />
+
+## Requirements
+
+Use a CtxFlow development build with Phase 8 adapters and a Cursor IDE or CLI installation. A minimum host version has yet to be verified.
+
+## Setup
+
+```sh
+ctxflow setup --agent cursor
+```
+
+Inspect `.cursor/mcp.json` and `.cursor/hooks.json` in the checkout. Trust the workspace. In the IDE, inspect project MCP settings. In the CLI, check MCP connectivity and which hook features your build supports.
+
+## Verify the connection
+
+Run `ctxflow doctor` in the checkout. In a new host session, look for the CtxFlow MCP tools and ask the agent to call `ctxflow_list_context` to retrieve a synthetic record saved in that checkout. Check the branch and confirm the returned text.
+
+## Supported capabilities
+
+IDE-style fixtures exercise `sessionStart`, `sessionEnd`, and `stop`. CLI fixtures use a separate conversation identity. Use explicit MCP for in-chat refresh.
+
+### Verification limits
+
+Phase 8.1 had no runnable Cursor IDE or CLI, so host hook execution and model consumption remain unverified.
+
+## Troubleshooting
+
+If a multi-root window cannot attribute an event to a single checkout, use an explicitly configured project MCP server. Reconnect managed entries after moving the checkout.
+
+## Related documentation
+
+- [Provider compatibility](/docs/integrations)
+- [Connection failures](/docs/troubleshooting/connections)
+- [Phase 8.1 verification report](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/phase-8.1-verification.md)
