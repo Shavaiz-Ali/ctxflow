@@ -18,7 +18,7 @@ Git linked worktrees share a project and retain separate worktree identities. Af
 
 ## Install a release candidate
 
-The upcoming multi-agent beta is `0.2.0-beta.1`. Install the verified universal tarball during preflight or use `npm install -g @getctxflow/cli@beta` after publication. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. [Installation and packaging](docs/release.md) · [Beta release notes](docs/beta-release-notes.md)
+The upcoming multi-agent beta is `0.2.0-beta.2`. Install the verified universal tarball during preflight or use `npm install -g @getctxflow/cli@beta` after publication. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. [Installation and packaging](docs/release.md) · [Beta release notes](docs/beta-release-notes.md)
 
 ## Install from source
 

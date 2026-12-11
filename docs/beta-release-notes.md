@@ -1,4 +1,6 @@
-# CtxFlow v0.2.0-beta.1 — Multi-Agent Integrations Preview
+# CtxFlow v0.2.0-beta.2 — Multi-Agent Integrations Preview
+
+This candidate fixes the publication workflow for the unpublished beta.1 and carries forward the same runtime functionality.
 
 - **Cursor IDE and CLI preview.** CtxFlow configures workspace MCP and documented lifecycle hooks. Separate hook fixtures passed for IDE-style and CLI-style events. Live behavior in either host remains unverified.
 - **Google Antigravity preview.** CtxFlow configures workspace MCP and lifecycle hooks. The CLI ACP handshake succeeded and session creation required Google sign-in. Model consumption and IDE delivery remain unverified.
@@ -19,7 +21,7 @@ ctxflow setup
 ctxflow doctor
 ```
 
-For preflight, install the verified archive with `npm install -g --ignore-scripts ./getctxflow-cli-0.2.0-beta.1.tgz`. The unqualified npm install follows the existing `latest` tag. Upgrading an existing installation reuses its local SQLite database.
+For preflight, install the verified archive with `npm install -g --ignore-scripts ./getctxflow-cli-0.2.0-beta.2.tgz`. The unqualified npm install follows the existing `latest` tag. Upgrading an existing installation reuses its local SQLite database.
 
 CtxFlow stores data locally in unencrypted SQLite. Automatic capture is opt-in and stores filtered activity metadata. Agents can submit structured context through MCP. Approved tools can send retrieved context to your model provider. CtxFlow does not collect raw transcripts by default or operate a context cloud service.
 
