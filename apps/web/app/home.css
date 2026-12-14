@@ -35,7 +35,7 @@
     border-color 0.18s;
 }
 .lane {
-  width: min(76rem, 100% - 2 * var(--gutter));
+  width: min(80rem, 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
 .landing-header {
@@ -170,63 +170,6 @@
 .action.primary:hover {
   background: var(--primary-action-hover);
 }
-.landing-hero {
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-  border-bottom: 1px solid var(--edge);
-}
-.pitch {
-  text-align: center;
-  padding-top: clamp(3.5rem, 5.9vw, 6.35rem);
-  position: relative;
-  z-index: 1;
-}
-.announcement {
-  width: fit-content;
-  margin: 0 auto;
-  gap: 0.55rem;
-  font-size: 0.83rem;
-  font-weight: 530;
-  letter-spacing: -0.01em;
-  color: var(--soft);
-}
-.announcement svg:first-child {
-  color: var(--signal);
-}
-.announcement span {
-  border-left: 1px solid var(--edge);
-  padding-left: 0.63rem;
-  font: normal 0.79rem var(--mono);
-}
-.announcement:hover {
-  color: var(--text);
-}
-.landing h1 {
-  font-size: clamp(3.3rem, 5.6vw, 5.04rem);
-  font-weight: 620;
-  line-height: 1.09;
-  letter-spacing: -0.062em;
-  margin: 1.6rem auto 1.24rem;
-  text-wrap: balance;
-}
-.landing h1 span {
-  color: light-dark(#77787b, #a4a5a9);
-}
-.pitch p {
-  max-width: 42rem;
-  margin: auto;
-  color: var(--soft);
-  letter-spacing: -0.018em;
-  font-size: clamp(1.1rem, 1.45vw, 1.26rem);
-  line-height: 1.55;
-  text-wrap: balance;
-}
-.hero-actions {
-  justify-content: center;
-  gap: 0.82rem;
-  margin-top: 2rem;
-}
 .install-command {
   gap: 0.72rem;
   width: fit-content;
@@ -255,9 +198,6 @@
 }
 .landing .copy-status {
   font-family: var(--sans);
-}
-.hero-source {
-  display: none;
 }
 /* A projected grid gives both terminals a shared ground plane. The animated
    bus is a separate layer so only the transfer changes on each frame. */
@@ -673,33 +613,37 @@
 }
 .git-demo {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
   gap: 1.8rem;
 }
 .git-tree {
-  font: normal 0.91rem var(--mono);
-}
-.git-tree > div,
-.git-tree button {
-  gap: 0.65rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font: normal 0.92rem var(--mono);
 }
 .git-tree fieldset {
-  margin-left: 0.48rem;
-  padding-left: 1.15rem;
-  position: relative;
   display: grid;
-  gap: 0.7rem;
-  padding-top: 1rem;
+  gap: 1.05rem;
 }
-.git-tree fieldset::before {
-  content: "";
-  background: var(--trace);
-  width: 1px;
-  position: absolute;
-  inset: 0 auto 1.4rem 0;
+.git-lines {
+  width: 100%;
+  height: 11.2rem;
+  stroke: var(--trace);
+  stroke-width: 1.8;
+  fill: none;
+  overflow: visible;
+}
+.git-lines .commit-points {
+  stroke-width: 8;
+  fill: var(--surface);
+  stroke: var(--signal);
+}
+.git-lines .selected-line {
+  stroke: var(--brand-accent);
+  stroke-width: 3.2;
 }
 .git-tree button {
+  gap: 0.65rem;
   min-width: 9.35rem;
   height: 2.8rem;
   position: relative;
@@ -712,34 +656,22 @@
 .git-tree button svg:last-child:not(:first-child) {
   margin-left: auto;
 }
-.git-tree button::before {
-  content: "";
-  width: 1.15rem;
-  height: 1px;
-  background: var(--trace);
-  position: absolute;
-  right: 100%;
-}
 .git-tree button:is(:hover, [aria-pressed="true"]) {
   border-color: var(--signal);
   color: var(--signal);
 }
-.git-tree button[aria-pressed="true"]::before {
-  background: var(--signal);
-}
 .git-records {
-  border: 1px solid var(--edge);
-  padding: 0.1rem 1.5rem;
-  background: var(--surface);
-  border-radius: 0.85rem;
-  box-shadow: 0 12px 28px #0d0e1208;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--edge);
 }
 .git-records > div {
-  padding-block: 1.45rem;
-  min-height: 8.2rem;
+  padding: 1.4rem 0.5rem;
+  min-height: 8.6rem;
 }
 .git-records > div + div {
-  border-top: 1px dashed var(--trace);
+  padding-left: 1.75rem;
+  border-left: 1px solid var(--edge);
 }
 .git-records span {
   font: normal 0.85rem var(--mono);
@@ -919,14 +851,6 @@
     border-color: var(--brand-accent);
   }
 }
-@keyframes cf-rise {
-  from {
-    transform: translateY(24px);
-  }
-  to {
-    transform: none;
-  }
-}
 @keyframes cf-await {
   0%,
   100% {
@@ -942,39 +866,24 @@
     transform: translateY(-4px);
   }
 }
-@keyframes cf-assemble {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.975);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .landing-header .lane {
     animation: cf-appear 0.36s ease-out;
   }
-  .pitch h1 {
-    animation: cf-rise 0.5s cubic-bezier(0.2, 0.78, 0.2, 1);
-  }
-  .landing .pitch > p {
-    animation-delay: 0.09s;
-  }
-  .exchange {
-    animation: cf-assemble 0.6s 0.18s ease-out backwards;
-  }
-  .pitch > :where(.announcement, p, .hero-actions, .hero-source),
   .git-records > div + div,
-  .shell li p,
   #landing-nav[data-open="true"] {
     animation: cf-appear 0.42s ease-out both;
   }
-  .pitch .hero-actions {
-    animation-delay: 0.16s;
-  }
   .exchange-stage:not([data-play="complete"]) {
+    & .session::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      pointer-events: none;
+      border-radius: inherit;
+      border: 1px solid transparent;
+      animation-play-state: var(--play, running);
+    }
     & .session-body {
       animation: cf-conversation 7s ease-in-out both;
     }
@@ -999,8 +908,9 @@
     & .reading span:nth-child(3) {
       animation-delay: 1.55s;
     }
-    & .sender {
+    & .sender::after {
       animation: cf-record 1.1s ease;
+      animation-play-state: var(--play, running);
     }
     & .sender .session-result {
       animation: cf-appear 0.45s 0.36s both;
@@ -1020,15 +930,15 @@
     & :is(.memory-emblem, .memory-inner) {
       animation: cf-pulse 1.4s 1.1s ease-in-out both;
     }
-    & .receiver {
+    & .receiver::after {
       animation: cf-record 1.22s 2.34s ease;
+      animation-play-state: var(--play, running);
     }
     & .receiver .session-result {
       animation: cf-appear 0.62s 2.87s both;
     }
     &
       :is(
-        .session,
         .session-body,
         .session-result,
         .signal-bus .signal,
@@ -1043,16 +953,6 @@
   }
   .exchange-stage[data-play="paused"] {
     --play: paused;
-  }
-  @supports (animation-timeline: view()) {
-    .chapter .intro,
-    .split > div:first-child,
-    .agent-list > a,
-    .landing dl > div {
-      animation: cf-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 80%;
-    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1138,12 +1038,6 @@
   }
   #landing-nav .mobile-git {
     display: flex;
-  }
-  .landing h1 {
-    font-size: clamp(3rem, 8.5vw, 4.52rem);
-  }
-  .landing h1 span {
-    display: block;
   }
   .exchange-stage {
     grid-template-columns: 34% 32% 34%;
@@ -1262,34 +1156,6 @@
   .landing-tools {
     gap: 0.55rem;
   }
-  .pitch {
-    padding-top: 2.8rem;
-  }
-  .landing h1 {
-    font-size: clamp(2.15rem, 10.6vw, 3.9rem);
-    margin: 1.25rem auto 1rem;
-  }
-  .announcement {
-    font-size: 0.77rem;
-    gap: 0.44rem;
-  }
-  .announcement span {
-    font-size: 0.72rem;
-    padding-left: 0.52rem;
-  }
-  .pitch p {
-    font-size: 1rem;
-    max-width: 26rem;
-    line-height: 1.55;
-  }
-  .wide-break {
-    display: none;
-  }
-  .hero-actions {
-    flex-direction: column;
-    margin-top: 1.5rem;
-    gap: 0.8rem;
-  }
   .action.primary {
     font-size: 0.92rem;
     min-height: 2.75rem;
@@ -1299,17 +1165,6 @@
     gap: 0.5rem;
     min-height: 2.8rem;
     padding-left: 0.72rem;
-  }
-  .hero-source {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.48rem;
-    font-size: 0.85rem;
-    margin: 1.1rem auto 0;
-    width: fit-content;
-    font-weight: 520;
   }
   .exchange {
     padding: 2rem 0 2.6rem;
@@ -1428,32 +1283,12 @@
   .shell-caption {
     font-size: 0.78rem;
   }
-  .git-demo {
-    grid-template-columns: 1fr;
-  }
-  .git-tree fieldset {
-    grid-template-columns: repeat(3, 1fr);
-    margin: 0;
-    padding: 1rem 0 0;
-    gap: 0.36rem;
-  }
-  .git-tree fieldset::before,
-  .git-tree button::before,
-  .git-tree button svg {
-    display: none;
-  }
   .git-tree button {
-    min-width: 0;
-    font-size: clamp(0.73rem, 3.5vw, 0.94rem);
-    padding: 0;
-    justify-content: center;
+    font-size: 0.8rem;
+    min-width: 8rem;
   }
   .git-records {
     padding: 0 1rem;
-  }
-  .git-records > div {
-    padding-block: 1.15rem;
-    min-height: 7.25rem;
   }
   .agent-list a {
     padding: 1.3rem 0;
@@ -1521,5 +1356,858 @@
   }
   .landing-footer .lane {
     grid-template-columns: 1fr;
+  }
+}
+
+.landing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.kinetic {
+  position: relative;
+  display: grid;
+  grid-template-columns: 51% 49%;
+  align-items: center;
+  padding-block: clamp(3.2rem, 5.2vw, 6rem);
+  min-height: min(49vw, 45rem);
+}
+.pitch {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.announcement {
+  width: fit-content;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  letter-spacing: -0.012em;
+  font-weight: 540;
+  color: var(--soft);
+}
+.announcement span {
+  font: 600 0.72rem var(--mono);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: var(--signal);
+  background: light-dark(#fde7e1, #412321);
+  border-radius: 0.32rem;
+  padding: 0.21rem 0.4rem;
+}
+.announcement:hover {
+  color: var(--text);
+}
+.landing h1 {
+  font-size: min(6.3vw, 5.42rem);
+  font-weight: 610;
+  line-height: 1.02;
+  letter-spacing: -0.056em;
+  margin: 1.6rem 0 1.5rem -0.05em;
+}
+.kinetic-heading,
+.type-row {
+  display: block;
+}
+.type-row {
+  white-space: nowrap;
+  overflow: clip;
+  padding: 0.08em 0.09em 0.21em;
+  margin: -0.08em -0.09em -0.21em;
+}
+.type-row + .type-row {
+  color: light-dark(#d7432a, #ff7058);
+}
+.type-reel {
+  display: inline-grid;
+  vertical-align: bottom;
+}
+.type-word {
+  grid-area: 1 / 1;
+  text-align: left;
+}
+.type-word > span {
+  display: inline-block;
+}
+.type-reel .type-word:not(:first-child) {
+  visibility: hidden;
+}
+.pitch p {
+  max-width: 28em;
+  color: var(--soft);
+  letter-spacing: -0.018em;
+  font-size: clamp(1.04rem, 1.35vw, 1.22rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.hero-actions {
+  gap: 1rem;
+  margin-top: 2.05rem;
+}
+.hero-source,
+.explore,
+.host-links,
+.host-links a,
+.hero-index {
+  display: flex;
+  align-items: center;
+}
+.hero-source {
+  font-size: 0.95rem;
+  font-weight: 550;
+  gap: 0.6rem;
+  padding: 0.72rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.52rem;
+  letter-spacing: -0.02em;
+}
+.hero-source:hover,
+.motion-control:hover {
+  background: var(--subtle);
+  border-color: var(--trace);
+}
+.pitch .action.primary {
+  background: var(--text);
+  color: var(--page);
+  border-color: var(--text);
+  box-shadow: none;
+}
+.pitch .action.primary:hover {
+  background: var(--primary-action);
+  border-color: var(--primary-action);
+  color: white;
+}
+.landing .pitch .install-command {
+  padding: 0;
+  margin-top: 1.05rem;
+  border: none;
+  background: none;
+  color: var(--soft);
+  min-height: 2rem;
+  font-size: 0.855rem;
+}
+.pitch .install-command > span {
+  color: var(--signal);
+}
+.sculpture {
+  position: relative;
+  isolation: isolate;
+  margin-inline: -5% -12%;
+}
+.sculpture::before {
+  content: "";
+  position: absolute;
+  inset: -25% -16%;
+  z-index: -1;
+  background:
+    radial-gradient(circle, var(--trace) 0.9px, transparent 1px) 50% 50% / 20px
+    20px;
+  mask-image: radial-gradient(ellipse 48% 50%, black 18%, transparent 95%);
+  opacity: 0.67;
+}
+.sculpture canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.motion-control {
+  position: absolute;
+  bottom: 3%;
+  right: 10.5%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--edge);
+  background: var(--page);
+  width: 2.45rem;
+  height: 2.45rem;
+  color: var(--soft);
+}
+.hero-index {
+  border-top: 1px solid var(--edge);
+  padding: 1.9rem 0 2rem;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.explore {
+  font-weight: 540;
+  font-size: 0.9rem;
+  gap: 0.62rem;
+}
+.explore svg {
+  color: var(--signal);
+}
+.explore:hover,
+.host-links a:hover {
+  color: var(--signal);
+}
+.host-links {
+  justify-content: space-between;
+  gap: clamp(1.5rem, 3vw, 3rem);
+}
+.host-links a {
+  gap: 0.54rem;
+  letter-spacing: -0.03em;
+  font-size: 0.96rem;
+  color: var(--soft);
+  font-weight: 560;
+}
+.host-links .icon {
+  transition: transform 0.28s;
+}
+.host-links a:hover .icon {
+  transform: translateY(-3px) rotate(-9deg);
+}
+.demo-band {
+  color-scheme: dark;
+  --text: #f3f3f0;
+  --soft: #c1c2c6;
+  --dim: #aaabb3;
+  --signal: #ff856e;
+  --edge: #37383c;
+  --surface: #1b1c1f;
+  --elevated: #292a2d;
+  --trace: #57585e;
+  --grid: #ffffff14;
+  background: #111214;
+  color: var(--text);
+  overflow: clip;
+  padding-block: clamp(4rem, 7.5vw, 7rem) 2rem;
+  position: relative;
+}
+.demo-band :is(.section-label, .body-copy) {
+  justify-content: center;
+  text-align: center;
+  margin-inline: auto;
+  max-width: none;
+}
+.demo-band h2 {
+  text-align: center;
+}
+.demo-band .session {
+  border-color: #414247;
+}
+.demo-band .sender .session-result {
+  color: #93d6ad;
+}
+.landing #privacy h2 span {
+  color: #bcbcc3;
+}
+.landing h2 span {
+  color: light-dark(#717278, #a3a5ab);
+}
+.landing .demo-band .exchange {
+  padding-top: clamp(2.35rem, 5vw, 5rem);
+}
+.demo-band .exchange-controls {
+  background: #1a1b1e;
+}
+.demo-band .exchange-controls button[aria-pressed="true"] {
+  background: #323337;
+}
+.demo-band .exchange-art::before {
+  background: #ff442c38;
+}
+@media (max-width: 1100px) {
+  .host-links {
+    gap: 1.45rem;
+  }
+  .host-links a {
+    font-size: 0.86rem;
+  }
+  .pitch p {
+    max-width: 24em;
+  }
+}
+@media (max-width: 960px) {
+  .hero-index {
+    justify-content: center;
+  }
+  .host-links {
+    justify-content: space-evenly;
+    flex-wrap: wrap;
+  }
+  .hero-index .explore {
+    display: none;
+  }
+  .landing h1 {
+    font-size: 6.37vw;
+  }
+  .pitch .hero-actions {
+    gap: 0.6rem;
+  }
+  .pitch .action.primary,
+  .hero-source {
+    padding-inline: 0.9rem;
+    font-size: 0.86rem;
+  }
+  .sculpture {
+    margin-inline: -7% -12%;
+  }
+}
+@media (max-width: 760px) {
+  .kinetic {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 2.84rem 1.35rem;
+  }
+  .pitch {
+    justify-self: center;
+    text-align: center;
+  }
+  .pitch :is(.announcement, .install-command) {
+    margin-inline: auto;
+  }
+  .landing h1 {
+    font-size: min(12.7vw, 4.5rem);
+    margin: 1.28rem auto 1rem;
+  }
+  .pitch p {
+    max-width: 26rem;
+    font-size: 1rem;
+    text-wrap: balance;
+  }
+  .pitch .hero-actions {
+    margin-top: 1.5rem;
+    justify-content: center;
+  }
+  .pitch .action.primary,
+  .hero-source {
+    padding: 0.56rem 0.82rem;
+    min-height: 2.75rem;
+    gap: 0.42rem;
+  }
+  .landing .pitch .install-command {
+    font-size: clamp(0.7rem, 3.32vw, 0.86rem);
+    margin-top: 0.72rem;
+  }
+  .sculpture {
+    width: min(110%, 29rem);
+    margin: 0.5rem 0 0;
+    justify-self: center;
+  }
+  .motion-control {
+    right: 5%;
+    bottom: 4%;
+    width: 2.2rem;
+    height: 2.2rem;
+  }
+  .hero-index {
+    padding: 1.5rem 0;
+  }
+  .host-links {
+    justify-content: center;
+    gap: 1rem 1.38rem;
+  }
+  .host-links a {
+    font-size: 0.81rem;
+    gap: 0.36rem;
+  }
+  .host-links .icon {
+    width: 17px;
+  }
+  .demo-band h2 span {
+    display: block;
+  }
+}
+@media (max-width: 380px) {
+  .pitch .action.primary,
+  .hero-source {
+    font-size: 0.8rem;
+    padding-inline: 0.66rem;
+  }
+  .host-links {
+    gap: 1rem;
+  }
+}
+
+/* Glyphs ride a three-stop reel. Every stop occupies four seconds,
+   including the stagger at both edges. No timers update the heading. */
+@keyframes ink-up {
+  from {
+    transform: translateY(120%) rotateX(-54deg);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) rotateX(0);
+    opacity: 1;
+  }
+}
+@keyframes reel {
+  0%,
+  100% {
+    transform: translateY(120%) rotate(8deg);
+    opacity: 0;
+  }
+  4%,
+  33.333% {
+    transform: translateY(0) rotate(0);
+    opacity: 1;
+  }
+  37.333%,
+  99.99% {
+    transform: translateY(-125%) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes loop-in {
+  from {
+    opacity: 0;
+    transform: rotate(-32deg) scale(0.62);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cue {
+  50% {
+    transform: translateY(4px);
+  }
+}
+@keyframes line-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes loop-exit {
+  to {
+    transform: rotate(50deg) scale(0.66) translateY(8%);
+  }
+}
+@keyframes leave-pitch {
+  to {
+    transform: translateY(-5rem);
+  }
+}
+@keyframes meet {
+  from {
+    transform: translateX(var(--from)) rotateY(var(--turn)) scale(0.9);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes assemble {
+  from {
+    transform: translateY(3rem) scale(0.65) rotate(-16deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes track {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes peek {
+  from {
+    transform: translateY(52px) rotate(2deg);
+    clip-path: inset(0 0 85%);
+  }
+  to {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+@keyframes pane {
+  from {
+    transform: perspective(1000px) rotateX(14deg) translateY(40px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes item-in {
+  from {
+    transform: translateX(8%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes terminal-print {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kinetic[data-running="paused"] {
+    --reel-play: paused;
+  }
+  .type-word > span {
+    animation: ink-up 0.64s cubic-bezier(0.16, 0.88, 0.25, 1)
+      calc(22ms * var(--glyph)) both;
+  }
+  .kinetic:not([data-running="static"]) .type-reel .type-word {
+    visibility: visible;
+  }
+  .type-reel .type-word:nth-child(2) {
+    --delay: 4s;
+  }
+  .type-reel .type-word:nth-child(3) {
+    --delay: 8s;
+  }
+  .kinetic:not([data-running="static"]) .type-reel .type-word > span {
+    animation: reel 12s cubic-bezier(0.3, 0.74, 0.16, 1)
+      calc(var(--delay, 0s) + var(--glyph) * 25ms) infinite both;
+    animation-play-state: var(--reel-play, running);
+  }
+  .pitch .announcement {
+    animation: cf-appear 0.55s both;
+  }
+  .pitch > p,
+  .pitch .hero-actions,
+  .pitch .install-command,
+  .hero-index {
+    animation: cf-appear 0.6s 0.34s both;
+  }
+  .pitch .hero-actions {
+    animation-delay: 0.48s;
+  }
+  .pitch .install-command {
+    animation-delay: 0.56s;
+  }
+  .hero-index {
+    animation-delay: 0.69s;
+  }
+  .sculpture canvas {
+    animation: loop-in 1.06s cubic-bezier(0.18, 0.83, 0.16, 1) both;
+  }
+  .explore svg {
+    animation: cue 1.2s 0.9s 3;
+  }
+  .landing-header::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    height: 2px;
+    background: var(--brand-accent);
+    width: 100%;
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  .shell li p {
+    animation: terminal-print 0.53s steps(28) both;
+  }
+  @supports (animation-timeline: view()) {
+    /* Tie each arrival to the element's actual scroll position so reversing
+      direction also reverses the illustration. The document scrolls normally. */
+    .landing-header::after {
+      animation: line-grow linear both;
+      animation-timeline: scroll(root);
+    }
+    .kinetic {
+      view-timeline: --hero;
+    }
+    .sculpture > div,
+    .pitch {
+      animation: loop-exit linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 95%;
+    }
+    .pitch {
+      animation-name: leave-pitch;
+    }
+    .exchange {
+      view-timeline: --exchange;
+      perspective: 1100px;
+    }
+    .sender {
+      --from: -57%;
+      --turn: 29deg;
+    }
+    .receiver {
+      --from: 57%;
+      --turn: -29deg;
+    }
+    .exchange .session {
+      animation: meet linear both;
+      animation-timeline: --exchange;
+      animation-range: entry 0% entry 82%;
+    }
+    .exchange .memory-core {
+      animation: assemble linear both;
+      animation-timeline: --exchange;
+      animation-range: entry 5% entry 75%;
+    }
+    .exchange .signal-bus {
+      animation: track linear both;
+      animation-timeline: --exchange;
+      animation-range: entry 25% entry 80%;
+    }
+    .landing h2 {
+      animation: peek linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+    .walkthrough {
+      view-timeline: --steps;
+    }
+    .walkthrough .shell {
+      animation: pane linear both;
+      animation-timeline: --steps;
+      animation-range: entry 0% entry 76%;
+    }
+    .git-demo,
+    .landing dl > div,
+    .setup-commands .install-command,
+    .agent-list > a {
+      animation: item-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 27%;
+    }
+    .landing {
+      overflow-x: clip;
+    }
+
+    @media (max-width: 760px) {
+      .pitch {
+        animation: none;
+      }
+      .exchange .session {
+        animation-timeline: view();
+        animation-range: entry 0% entry 85%;
+        --turn: 0deg;
+        --from: 20%;
+      }
+      .exchange .sender {
+        --from: -20%;
+      }
+    }
+  }
+}
+
+/* Reading progress follows the selected command, including keyboard and
+   touch selection where scroll-following is intentionally disabled. */
+.step-meter {
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--signal);
+  font: normal 0.88rem var(--mono);
+}
+.step-meter > div {
+  flex: 1;
+  height: 2px;
+  background: var(--edge);
+}
+.step-meter > div > div {
+  height: 100%;
+  background: var(--brand-accent);
+  transform-origin: left;
+}
+.threads {
+  width: 100%;
+  margin-top: 1.5rem;
+  stroke: var(--brand-accent);
+  stroke-width: 0.85;
+  opacity: 0.85;
+}
+.landing-footer .signoff {
+  border-top: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-size: min(18.6vw, 16.7rem);
+  padding-block: 2rem 3.5rem;
+  gap: 0;
+  overflow: hidden;
+}
+.signoff span {
+  margin-left: -0.045em;
+}
+.signoff svg {
+  width: 0.8em;
+  stroke: var(--brand-accent);
+  stroke-width: 11;
+  overflow: visible;
+  margin-right: 0.05em;
+}
+.signoff rect {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@media (min-width: 961px) {
+  .walk-steps button {
+    padding-block: 2rem;
+  }
+  .walk-steps button:first-child::before {
+    top: 2.9rem;
+  }
+  .walk-steps button:last-child::before {
+    bottom: calc(100% - 2.9rem);
+  }
+  .walk-steps strong {
+    display: block;
+    font-size: clamp(1.5rem, 2.2vw, 2rem);
+    line-height: 1.2;
+    font-weight: 550;
+  }
+  .walk-steps button[aria-pressed="true"] strong {
+    color: var(--signal);
+  }
+  .landing #terminal {
+    top: max(7rem, 50vh - 14rem);
+  }
+}
+@media (max-width: 960px) {
+  .threads {
+    max-width: 28rem;
+  }
+  .git-records > div {
+    min-height: 7.25rem;
+  }
+  .landing-footer .signoff {
+    padding-block: 2rem;
+  }
+}
+@media (max-width: 600px) {
+  .git-records {
+    padding: 0;
+  }
+  .git-records > div {
+    padding: 1rem 0.4rem;
+    min-height: 9rem;
+  }
+  .git-records > div + div {
+    padding-left: 1rem;
+  }
+  .git-records p {
+    font-size: 0.91rem;
+  }
+  .git-records span {
+    font-size: 0.77rem;
+  }
+}
+@keyframes trace-branch {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes unspool {
+  from {
+    stroke-dashoffset: 1;
+    transform: scaleY(0.2);
+  }
+  to {
+    stroke-dashoffset: 0;
+    transform: scaleY(1);
+  }
+}
+@keyframes wordmark {
+  from {
+    transform: translateY(62%) skewY(5deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes join-mark {
+  from {
+    transform: translate(var(--offset), var(--offset)) rotate(-65deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes center-type {
+  0%,
+  33%,
+  100% {
+    translate: 0 0;
+  }
+  38%,
+  66% {
+    translate: 0.41em 0;
+  }
+  71%,
+  95% {
+    translate: 0.24em 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .git-lines .selected-line {
+    stroke-dasharray: 1;
+    animation: trace-branch 0.7s ease-out both;
+  }
+  .step-meter > div > div {
+    transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .step-meter span {
+    animation: cf-appear 0.32s both;
+  }
+  .walk-steps button > span {
+    transition: transform 0.4s;
+  }
+  .walk-steps strong {
+    transition: color 0.3s;
+  }
+  .agent-list strong .icon {
+    transition: transform 0.4s;
+  }
+  .agent-list a:hover strong .icon {
+    transform: rotate(-9deg) scale(1.14);
+  }
+  @media (min-width: 961px) {
+    .walk-steps button[aria-pressed="true"] > span {
+      transform: translateX(0.58rem);
+    }
+  }
+  @media (max-width: 760px) {
+    .kinetic:not([data-running="static"]) .type-row:first-child {
+      animation: center-type 12s ease infinite;
+      animation-play-state: var(--reel-play, running);
+    }
+  }
+  @supports (animation-timeline: view()) {
+    .git-tree {
+      view-timeline: --tree;
+    }
+    .git-lines {
+      animation: line-grow linear both;
+      animation-timeline: --tree;
+      animation-range: entry 0% cover 32%;
+      transform-origin: right;
+    }
+    .threads {
+      stroke-dasharray: 1;
+      animation: unspool linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 32%;
+    }
+    .signoff {
+      view-timeline: --end;
+    }
+    .signoff rect {
+      --offset: 36px;
+    }
+    .signoff rect + rect {
+      --offset: -36px;
+    }
+    .signoff span,
+    .signoff rect {
+      animation: wordmark linear both;
+      animation-timeline: --end;
+      animation-range: entry 0% entry 98%;
+    }
+    .signoff rect {
+      animation-name: join-mark;
+    }
   }
 }

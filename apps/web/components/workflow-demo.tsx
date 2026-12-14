@@ -90,6 +90,14 @@ export function Workflow() {
         ))}
       </fieldset>
       <div id="terminal">
+        <div className="step-meter" aria-hidden="true">
+          <span key={current}>0{current + 1} / 04</span>
+          <div>
+            <div
+              style={{ transform: `scaleX(${(current + 1) / steps.length})` }}
+            />
+          </div>
+        </div>
         <p className="compact-step">{steps[current].text}</p>
         <div className="shell">
           <header>
@@ -138,16 +146,42 @@ const branches = [
   { name: "fix/cache", record: "Refresh cached results every minute." },
 ];
 
+// The top and bottom paths fork from the same trunk. Keep each path's
+// length normalized so the travelling stroke always ends at its label.
+const rails = [
+  "M4 90H60 C128 90 92 28 170 28H340",
+  "M4 90H340",
+  "M4 90H129 C202 90 175 152 252 152H340",
+];
 export function BranchExplorer() {
   const [selected, setSelected] = useState(1);
   const branch = branches[selected];
   return (
     <div className="git-demo">
       <div className="git-tree">
-        <div>
-          <GitBranch size={17} />
-          api-client
-        </div>
+        <svg
+          className="git-lines"
+          viewBox="0 0 340 180"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {rails.map((path) => (
+            <path key={path} d={path} />
+          ))}
+          <path
+            key={branch.name}
+            className="selected-line"
+            pathLength={1}
+            d={rails[selected]}
+          />
+          {/* Fixed-width round caps keep commit markers circular on narrow screens. */}
+          <path
+            className="commit-points"
+            d="M6 90h.01 M60 90h.01 M129 90h.01 M170 28h.01 M248 90h.01 M252 152h.01"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
         <fieldset aria-label="Switch example branch">
           {branches.map(({ name }, index) => (
             <button
