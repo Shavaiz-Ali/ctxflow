@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getDocuments } from "../lib/content";
-import { origin, pathFor } from "../lib/navigation";
+import { pathFor } from "../lib/navigation";
+import { origin } from "../lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return getDocuments().map(({ slug }) => ({

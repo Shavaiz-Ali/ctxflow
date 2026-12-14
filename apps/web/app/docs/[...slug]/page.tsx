@@ -26,7 +26,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, siteName: "CtxFlow Documentation" },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url,
+      siteName: "CtxFlow",
+      images: [{ url: "/opengraph-image", alt: "CtxFlow Documentation" }],
+    },
   };
 }
 

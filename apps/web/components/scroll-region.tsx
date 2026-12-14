@@ -11,10 +11,10 @@ export function ScrollRegion({
 }) {
   return (
     <>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll region needs a keyboard focus stop. */}
-      <section aria-label={label} className={className} tabIndex={0}>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex lint/a11y/useSemanticElements: Keep overflow keyboard-scrollable without adding repeated landmarks or using a form element. */}
+      <div role="group" aria-label={label} className={className} tabIndex={0}>
         {children}
-      </section>
+      </div>
     </>
   );
 }

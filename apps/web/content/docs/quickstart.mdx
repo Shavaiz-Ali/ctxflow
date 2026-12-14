@@ -6,12 +6,21 @@ order: 2
 
 ## Install the CLI
 
-Use Git and Node.js 24.14 or later in the Node 24 line, or Node.js 26. Install either Claude Code or Codex and sign in through that host.
+Use Git and Node.js 24.14 or later in the Node 24 line, or Node.js 26. Both release channels support Claude Code and Codex. Install your chosen host and sign in through it.
 
 ```sh
-npm install -g @getctxflow/cli
+npm install -g @getctxflow/cli@latest
 ctxflow --version
 ```
+
+The default npm channel is 0.1.0. To use T3 Code with Codex or try the Cursor and Antigravity previews, install the public beta:
+
+~~~sh
+npm install -g @getctxflow/cli@beta
+ctxflow --version
+~~~
+
+Pin @getctxflow/cli@0.2.0-beta.2 for this exact beta. Upgrading keeps your existing local SQLite context. Bundled Rust targets are Windows x64, Linux x64 and ARM64, and macOS x64 and ARM64.
 
 ## Connect your agents
 

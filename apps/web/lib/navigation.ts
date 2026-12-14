@@ -1,8 +1,5 @@
 export const repository = "https://github.com/Shavaiz-Ali/ctxflow";
 export const publicVersion = "0.1.0";
-export const origin = new URL(
-  process.env.DOCS_SITE_URL ?? "http://localhost:3000",
-);
 
 export const groups = [
   {
@@ -103,9 +100,9 @@ type PageLink = {
   preview?: boolean;
 };
 export const pages: PageLink[] = groups.flatMap(({ pages }) => pages);
-export const pathFor = (slug: string) => (slug ? `/docs/${slug}` : "/");
+export const pathFor = (slug: string) => (slug ? `/docs/${slug}` : "/docs");
 export const headerLinks = [
-  { href: "/", label: "Documentation" },
+  { href: "/docs", label: "Documentation" },
   { href: "/docs/guides", label: "Guides" },
   { href: "/docs/reference/cli", label: "CLI Reference" },
   { href: "/docs/integrations", label: "Integrations" },

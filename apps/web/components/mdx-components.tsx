@@ -30,7 +30,7 @@ function Callout({
         <div className="callout-body">{children}</div>
       </div>
       {href && action && (
-        <Link className="callout-action" href={href}>
+        <Link className="callout-action" href={href} scroll={false}>
           {action}
           <ArrowRight aria-hidden="true" size={19} />
         </Link>
@@ -51,7 +51,7 @@ function LinkCard({
   icon?: string;
 }) {
   return (
-    <Link className="link-card" href={href}>
+    <Link className="link-card" href={href} scroll={false}>
       <Icon name={icon} size={23} />
       <strong>{title}</strong>
       <span>{description}</span>
@@ -162,7 +162,15 @@ function TerminalOutput({ children }: Children) {
   );
 }
 
+function DocumentationLink({ href, ...props }: ComponentProps<"a">) {
+  if (href?.startsWith("/") && !href.startsWith("//")) {
+    return <Link {...props} href={href} scroll={false} />;
+  }
+  return <a {...props} href={href} />;
+}
+
 export const mdxComponents = {
+  a: DocumentationLink,
   Callout,
   CodeBlock,
   CodeTabs: Tabs,

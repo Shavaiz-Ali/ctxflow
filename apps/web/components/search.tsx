@@ -17,6 +17,7 @@ import {
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { navigateArticleFragment } from "./reading-position";
 
 type SearchResult = { title: string; href: string; text: string; page: string };
 type SearchIndex = SearchResult[];
@@ -109,12 +110,11 @@ export function DocsSearch() {
     <Dialog open={open} onOpenChange={toggle}>
       <DialogTrigger
         shortcut="mod+k"
-        className="search-trigger"
+        className="icon-button search-trigger"
         aria-label="Search documentation"
         title="Search documentation (Ctrl+K or ⌘K)"
       >
-        <Search aria-hidden="true" size={21} />
-        <span>Search documentation</span>
+        <Search aria-hidden="true" size={19} />
       </DialogTrigger>
       <DialogBackdrop className="overlay" />
       <DialogContent
@@ -135,7 +135,15 @@ export function DocsSearch() {
           onQueryChange={setQuery}
           onAction={(href) => {
             toggle(false);
-            router.push(href);
+            const target = new URL(href, window.location.href);
+            if (
+              target.pathname === window.location.pathname &&
+              target.search === window.location.search
+            ) {
+              navigateArticleFragment(target.hash);
+            } else {
+              router.push(href, { scroll: false });
+            }
           }}
         >
           <div className="search-line">
