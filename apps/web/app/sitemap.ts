@@ -4,7 +4,10 @@ import { pathFor } from "../lib/navigation";
 import { origin } from "../lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return getDocuments().map(({ slug }) => ({
-    url: new URL(pathFor(slug), origin).href,
-  }));
+  return [
+    { url: origin.href },
+    ...getDocuments().map(({ slug }) => ({
+      url: new URL(pathFor(slug), origin).href,
+    })),
+  ];
 }
