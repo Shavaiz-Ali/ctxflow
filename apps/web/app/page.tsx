@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -16,13 +17,14 @@ import { Brand, GitHubMark } from "../components/brand";
 import { Copy } from "../components/copy";
 import { Exchange } from "../components/home-motion";
 import { Icon } from "../components/icons";
+import { KineticHero } from "../components/kinetic-hero";
 import { Header } from "../components/landing-header";
 import { MemoryCore, SignalBus } from "../components/memory-core";
 import { BranchExplorer, Workflow } from "../components/workflow-demo";
 import { repository } from "../lib/navigation";
 import "./home.css";
 
-const title = "CtxFlow — Different agents. Same context.";
+const title = "CtxFlow — Switch agents. Keep context.";
 const description =
   "Keep coding decisions and tasks on your machine. Pick up the same Git branch in Claude Code, Codex, or T3 Code with Codex.";
 export const metadata: Metadata = {
@@ -95,39 +97,68 @@ function Command({ value }: { value: string }) {
 
 function Hero() {
   return (
-    <section className="landing-hero" aria-labelledby="promise">
-      <div className="lane">
-        <div className="pitch">
-          <Link href="/docs/changelog" className="announcement">
-            <Layers size={15} />
-            Multi-agent beta <span>v0.2.0-beta.2</span>
-            <ChevronRight size={14} />
-          </Link>
-          <h1 id="promise">
-            Different agents.
-            <wbr /> <span>Same context.</span>
-          </h1>
+    <>
+      <section className="landing-hero" aria-labelledby="promise">
+        <KineticHero
+          announcement={
+            <Link href="/docs/changelog" className="announcement">
+              <span>Beta</span> Multi-agent support <ChevronRight size={15} />
+            </Link>
+          }
+        >
           <p>
-            Save a decision in Claude Code. Pick it up in Codex.
-            <br className="wide-break" /> CtxFlow keeps your context local and
-            tied to your Git branch.
+            CtxFlow saves decisions and tasks on your machine, scoped to your
+            Git branch. Pick up in Codex where you left off in Claude Code.
           </p>
           <div className="hero-actions">
             <Link href="/docs/quickstart" className="action primary">
               Get started <ArrowRight size={18} />
             </Link>
-            <Command value={install} />
+            <a className="hero-source" href={repository}>
+              <GitHubMark />
+              View on GitHub
+            </a>
           </div>
-          <a className="hero-source" href={repository}>
-            <GitHubMark /> View on GitHub <ArrowUpRight size={14} />
+          <Command value={install} />
+        </KineticHero>
+        <div className="hero-index lane">
+          <a href="#handoff" className="explore">
+            <ArrowDown size={16} />
+            See it in action
           </a>
+          <div className="host-links">
+            {agents.map(({ slug, name, icon, status }) => (
+              <Link
+                key={slug}
+                href={`/docs/integrations/${slug}`}
+                title={`${name} · ${status}`}
+              >
+                <Icon name={icon} size={20} />
+                {name}
+              </Link>
+            ))}
+          </div>
         </div>
-        <Exchange>
-          <SignalBus />
-          <MemoryCore />
-        </Exchange>
-      </div>
-    </section>
+      </section>
+      <section id="handoff" className="demo-band" aria-labelledby="demo-title">
+        <div className="lane">
+          <p className="section-label">
+            <Layers size={16} />
+            Interactive example
+          </p>
+          <h2 id="demo-title">
+            One branch. <span>Two agents.</span>
+          </h2>
+          <p className="body-copy">
+            Save a decision in Claude Code. Pick it up in Codex.
+          </p>
+          <Exchange>
+            <SignalBus />
+            <MemoryCore />
+          </Exchange>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -143,7 +174,9 @@ function Integrations() {
           <p className="section-label">
             <Layers size={16} /> Integrations
           </p>
-          <h2 id="agents-title">Choose your next agent.</h2>
+          <h2 id="agents-title">
+            Choose your <span>next agent.</span>
+          </h2>
         </div>
         <p>
           Claude Code and Codex work with the stable CLI. Install the beta for
@@ -173,6 +206,25 @@ function Integrations() {
   );
 }
 
+// Adjacent curves meet at the same two endpoints. The scroll timeline draws
+// them as a single ribbon without a second canvas or another animation loop.
+function Threads() {
+  return (
+    <svg
+      className="threads"
+      aria-hidden="true"
+      viewBox="0 0 540 150"
+      fill="none"
+    >
+      {Array.from({ length: 36 }, (_, i) => {
+        const r = i / 35;
+        const line = `M -2 84 C 98 ${68 - r * 49}, 120 ${-46 + 182 * r}, 252 ${70 + 30 * r} S 404 ${146 - 176 * r}, 542 68`;
+        return <path key={line} d={line} pathLength={1} />;
+      })}
+    </svg>
+  );
+}
+
 function Privacy() {
   return (
     <section id="privacy" aria-labelledby="privacy-title">
@@ -184,7 +236,7 @@ function Privacy() {
           <h2 id="privacy-title">
             Local storage.
             <br />
-            Explicit choices.
+            <span>Explicit choices.</span>
           </h2>
           <p className="body-copy">
             You decide what to capture, which hosts to connect, and when to
@@ -193,6 +245,7 @@ function Privacy() {
           <Link className="inline-link" href="/docs/reference/local-storage">
             Review storage and backups <ArrowRight size={16} />
           </Link>
+          <Threads />
         </div>
         <dl>
           <div>
@@ -242,14 +295,16 @@ function GetStarted() {
         <p className="section-label">
           <Terminal size={17} /> Quickstart
         </p>
-        <h2 id="start-title">Start with one decision.</h2>
+        <h2 id="start-title">
+          Start your <span>first handoff.</span>
+        </h2>
         <p className="body-copy">
           Use Git and Node.js 24.14+ in the 24.x line, or Node.js 26. Run setup
           in your checkout, review the proposed edits and approve access in each
           host.
         </p>
         <Link className="action primary" href="/docs/quickstart">
-          Try your first handoff <ArrowRight size={17} />
+          Read the quickstart <ArrowRight size={17} />
         </Link>
       </div>
       <div className="setup-commands">
@@ -296,6 +351,13 @@ function Footer() {
           </a>
         </nav>
       </div>
+      <div className="signoff lane" aria-hidden="true">
+        <span>CtxFlow</span>
+        <svg aria-hidden="true" viewBox="0 0 120 120" fill="none">
+          <rect x="6" y="42" width="72" height="72" rx="18" />
+          <rect x="42" y="6" width="72" height="72" rx="18" />
+        </svg>
+      </div>
     </footer>
   );
 }
@@ -321,9 +383,9 @@ export default function Home() {
                 How it works
               </p>
               <h2 id="workflow-title">
-                From one session
+                One decision.
                 <br />
-                to the next.
+                <span>Four steps.</span>
               </h2>
             </div>
             <p>
@@ -342,9 +404,9 @@ export default function Home() {
                 Git-aware context
               </p>
               <h2 id="scope-title">
-                Switch branches.
+                New branch.
                 <br />
-                Keep the right scope.
+                <span>New context.</span>
               </h2>
               <p className="body-copy">
                 Choose a branch to see its decisions alongside the shared
