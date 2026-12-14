@@ -17,6 +17,7 @@
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.89.0",
     "mdast-util-to-string": "^4.0.0",
+    "motion": "^15.0.2",
     "next": "^16.5.1",
     "next-mdx-remote": "^6.0.0",
     "react": "^19.3.1",
