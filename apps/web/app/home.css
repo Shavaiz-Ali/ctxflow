@@ -869,8 +869,18 @@
   margin-top: 0.55rem;
 }
 
-/* Each animation is a track in the same one-shot transfer. The receiver's
-   final line signals completion to React. Reduced motion uses the end state. */
+/* Leave the reply visible for a few seconds before both transcripts fade
+   into the next example. Pausing the demo also pauses this clock. */
+@keyframes cf-conversation {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  95% {
+    opacity: 1;
+  }
+}
 @keyframes cf-appear {
   from {
     opacity: 0;
@@ -965,6 +975,9 @@
     animation-delay: 0.16s;
   }
   .exchange-stage:not([data-play="complete"]) {
+    & .session-body {
+      animation: cf-conversation 7s ease-in-out both;
+    }
     & .reading {
       display: flex;
       position: absolute;
@@ -1016,6 +1029,7 @@
     &
       :is(
         .session,
+        .session-body,
         .session-result,
         .signal-bus .signal,
         .memory-lid,
@@ -1319,9 +1333,13 @@
   .session-body {
     padding: 0.85rem 1rem;
   }
-  .session-body p,
-  .session-result {
-    min-height: 0;
+  .session-body p {
+    min-height: 1.5em;
+  }
+  @media (max-width: 360px) {
+    .session-body p {
+      min-height: 3em;
+    }
   }
   .session-result {
     margin-top: 0.45rem;

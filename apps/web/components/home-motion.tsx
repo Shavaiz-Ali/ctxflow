@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Check,
-  Database,
-  GitBranch,
-  Pause,
-  Play,
-  RotateCcw,
-} from "lucide-react";
+import { Check, Database, GitBranch, Pause, Play } from "lucide-react";
 import { useInView } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
@@ -38,7 +31,6 @@ type Playback = "running" | "paused" | "complete";
 export function Exchange({ children }: { children: ReactNode }) {
   const [index, setIndex] = useState(0);
   const [playback, setPlayback] = useState<Playback>("complete");
-  const [take, setTake] = useState(0);
   const [reduced, setReduced] = useState(true);
   const stage = useRef<HTMLElement>(null);
   const visible = useInView(stage, { amount: 0.32 });
@@ -55,16 +47,13 @@ export function Exchange({ children }: { children: ReactNode }) {
     return () => preference.removeEventListener("change", syncMotion);
   }, []);
 
-  // A take has one CSS timeline. Pausing every track together preserves the
-  // packet position and the two transcripts when the demo leaves the viewport.
-  function replay(next: number) {
+  // Each example gets a fresh timeline. Waiting for its fade-out keeps the
+  // reading time and the transfer in sync, even when paused off screen.
+  function selectExample(next: number) {
+    if (next === index) return;
     setIndex(next);
-    setTake((previous) => previous + 1);
-    setPlayback(reduced ? "complete" : "running");
-  }
-  function toggle() {
-    if (playback === "complete") replay(index);
-    else setPlayback(playback === "running" ? "paused" : "running");
+    // A manual selection while paused should show the complete conversation.
+    if (playback === "paused") setPlayback("complete");
   }
   const state = playback === "running" && !visible ? "paused" : playback;
   return (
@@ -73,7 +62,7 @@ export function Exchange({ children }: { children: ReactNode }) {
       className="exchange"
       aria-label="Interactive agent handoff example"
     >
-      <div className="exchange-stage" key={take} data-play={state}>
+      <div className="exchange-stage" key={example.type} data-play={state}>
         <div className="session sender">
           <div className="session-heading">
             <Icon name="claude" size={22} />
@@ -108,7 +97,16 @@ export function Exchange({ children }: { children: ReactNode }) {
               feat/auth
             </span>
           </div>
-          <div className="session-body">
+          <div
+            className="session-body"
+            onAnimationEnd={(event) => {
+              if (
+                event.target === event.currentTarget &&
+                event.animationName === "cf-conversation"
+              )
+                setIndex((current) => (current + 1) % examples.length);
+            }}
+          >
             <p>
               <span aria-hidden="true">›</span>
               {example.question}
@@ -118,13 +116,7 @@ export function Exchange({ children }: { children: ReactNode }) {
               <span />
               <span />
             </div>
-            <div
-              className="session-result"
-              onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget)
-                  setPlayback("complete");
-              }}
-            >
+            <div className="session-result">
               <span aria-hidden="true">↳</span>
               {example.answer}
             </div>
@@ -140,7 +132,7 @@ export function Exchange({ children }: { children: ReactNode }) {
             key={type}
             type="button"
             aria-pressed={index === i}
-            onClick={() => replay(i)}
+            onClick={() => selectExample(i)}
           >
             {type}
           </button>
@@ -149,18 +141,14 @@ export function Exchange({ children }: { children: ReactNode }) {
           <button
             className="exchange-toggle"
             type="button"
-            onClick={toggle}
+            onClick={() =>
+              setPlayback(playback === "running" ? "paused" : "running")
+            }
             aria-label={
-              playback === "running"
-                ? "Pause handoff"
-                : playback === "paused"
-                  ? "Play handoff"
-                  : "Replay handoff"
+              playback === "running" ? "Pause handoff" : "Play handoff"
             }
           >
-            {playback === "complete" ? (
-              <RotateCcw size={15} />
-            ) : playback === "running" ? (
+            {playback === "running" ? (
               <Pause size={14} fill="currentColor" />
             ) : (
               <Play size={14} fill="currentColor" />
@@ -168,7 +156,11 @@ export function Exchange({ children }: { children: ReactNode }) {
           </button>
         )}
       </fieldset>
-      <p className="sr-only" aria-live="polite">
+      {/* Only announce on demand. Automatic updates would interrupt screen readers. */}
+      <p
+        className="sr-only"
+        aria-live={playback === "running" ? "off" : "polite"}
+      >
         {example.prompt} {example.answer}
       </p>
     </section>
