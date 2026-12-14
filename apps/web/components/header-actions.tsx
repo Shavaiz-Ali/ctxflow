@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { DocsSearch } from "./search";
 
 const themes = [
   { value: "system", label: "System", Icon: Monitor },
@@ -35,7 +34,7 @@ const themes = [
   { value: "dark", label: "Dark", Icon: Moon },
 ];
 
-function ThemeMenu() {
+export function ThemeMenu() {
   const [theme, setTheme] = useState("system");
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -85,7 +84,7 @@ function ThemeMenu() {
   );
 }
 
-function VersionMenu({
+export function VersionMenu({
   version,
   releases,
 }: {
@@ -96,7 +95,8 @@ function VersionMenu({
   return (
     <Menu
       onAction={(value) => {
-        if (value === "changelog") router.push("/docs/changelog");
+        if (value === "changelog")
+          router.push("/docs/changelog", { scroll: false });
         if (value === "releases") window.location.assign(releases);
       }}
     >
@@ -117,25 +117,6 @@ function VersionMenu({
         <MenuItem value="releases">GitHub releases</MenuItem>
       </MenuContent>
     </Menu>
-  );
-}
-
-export function HeaderActions({
-  navigation,
-  version,
-  releases,
-}: {
-  navigation: ReactNode;
-  version: string;
-  releases: string;
-}) {
-  return (
-    <>
-      <VersionMenu version={version} releases={releases} />
-      <DocsSearch />
-      {navigation}
-      <ThemeMenu />
-    </>
   );
 }
 

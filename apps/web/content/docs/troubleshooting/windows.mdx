@@ -15,9 +15,10 @@ ctxflow doctor
 
 ## Recover from native launch restrictions
 
-Windows application control can block a bundled executable. Use the Node compatibility backend for the local daemon when appropriate.
+The bundled Windows Rust binary is unsigned. If Windows application control blocks it, stop any running daemon and start the Node compatibility backend.
 
 ```powershell
+ctxflow daemon stop
 ctxflow daemon start --node
 ```
 

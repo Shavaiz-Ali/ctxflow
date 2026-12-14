@@ -3,11 +3,11 @@ title: "T3 Code"
 description: "Connect a T3 Code project override and verify the documented two-way Codex handoff."
 ---
 
-<IntegrationStatus label="Development · Level 5 with Codex" />
+<IntegrationStatus label="Public beta · Level 5 with Codex" />
 
 ## Requirements
 
-Use a CtxFlow development build with T3 Code config export and a T3 Code project with a signed-in Codex provider. Use standalone Codex for the other side of the verified handoff.
+Use CtxFlow 0.2.0-beta.2 and a T3 Code project with a signed-in Codex provider. Use standalone Codex for the other side of the verified handoff.
 
 ## Setup
 
@@ -16,7 +16,7 @@ ctxflow init
 ctxflow agent config t3code --json
 ```
 
-In the target project's **Settings → Tools**, add the generated `contents.mcpServers.ctxflow` definition as a project override. Keep the command, project argument, and data directory together. Start a new thread with one CtxFlow MCP route.
+In the target project's **Settings → Tools**, parse the JSON string in the `contents` field and add its `mcpServers.ctxflow` definition as a project override. Keep the command, project argument, and data directory together. Start a new thread with one CtxFlow MCP route.
 
 ## Verify the connection
 

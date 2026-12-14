@@ -15,12 +15,12 @@ import {
   Puzzle,
   Settings,
   Shield,
-  Sparkles,
   Terminal,
   TriangleAlert,
   Workflow,
   Zap,
 } from "lucide-react";
+import Image from "next/image";
 
 const icons = {
   home: House,
@@ -28,9 +28,6 @@ const icons = {
   workflow: Workflow,
   layers: Layers3,
   cursor: Box,
-  codex: Sparkles,
-  claude: Sparkles,
-  google: Sparkles,
   t3: Terminal,
   terminal: Terminal,
   settings: Settings,
@@ -49,12 +46,43 @@ const icons = {
   shield: Shield,
 };
 
-export function Icon({ name, size = 19 }: { name: string; size?: number }) {
+const providerLogos = {
+  claude: "/integrations/claude-code.svg",
+  codex: "/integrations/codex.svg",
+  google: "/integrations/antigravity.svg",
+};
+
+export function Icon({
+  name,
+  size = 19,
+  className,
+}: {
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  const classes = className
+    ? `icon icon-${name} ${className}`
+    : `icon icon-${name}`;
+  const logo = providerLogos[name as keyof typeof providerLogos];
+  if (typeof logo === "string") {
+    return (
+      <Image
+        src={logo}
+        width={size}
+        height={size}
+        alt=""
+        unoptimized
+        className={`${classes} integration-logo`}
+      />
+    );
+  }
+
   const Glyph = icons[name as keyof typeof icons] ?? FileText;
   return (
     <Glyph
       aria-hidden="true"
-      className={`icon icon-${name}`}
+      className={classes}
       size={size}
       strokeWidth={1.9}
     />
