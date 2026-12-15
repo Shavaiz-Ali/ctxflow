@@ -50,8 +50,18 @@ export function BackToTop() {
   }
 
   return (
-    <button type="button" onClick={returnToTop}>
+    // biome-ignore lint/a11y/useValidAnchor: The fragment is a real destination even when the scroll animation is unavailable.
+    <a
+      href="#home-main"
+      onClick={(event) => {
+        // Keep normal fragment navigation before hydration and for modified clicks.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        returnToTop();
+      }}
+    >
       Back to top <ArrowUp size={17} />
-    </button>
+    </a>
   );
 }

@@ -635,11 +635,11 @@
   margin-bottom: 0.38rem;
 }
 .landing-footer a:hover,
-.end-line button:hover {
+.end-line a:hover {
   color: var(--gold);
 }
 .end-line,
-.end-line button {
+.end-line a {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -662,7 +662,7 @@
   );
   order: 1;
 }
-.end-line button {
+.end-line a {
   order: 2;
   text-transform: inherit;
   letter-spacing: inherit;
