@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  ArrowUp,
   ArrowUpRight,
   Database,
   LockKeyhole,
@@ -9,9 +8,9 @@ import {
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { BackToTop } from "../components/back-to-top";
 import { Brand } from "../components/brand";
 import { Copy } from "../components/copy";
-import { ThemeMenu } from "../components/header-actions";
 import { NightShift } from "../components/home-motion";
 import { Icon } from "../components/icons";
 import { Header } from "../components/landing-header";
@@ -235,9 +234,6 @@ function Footer() {
         <div>
           <Brand />
           <p>Open source · Apache 2.0</p>
-          <div className="theme-choice">
-            <ThemeMenu /> Docs theme
-          </div>
         </div>
         <nav aria-label="Resources">
           <strong>Resources</strong>
@@ -269,9 +265,7 @@ function Footer() {
       </div>
       <div className="end-line lane">
         <span>CtxFlow</span>
-        <a href="#home-main">
-          Back to top <ArrowUp size={17} />
-        </a>
+        <BackToTop />
       </div>
     </footer>
   );

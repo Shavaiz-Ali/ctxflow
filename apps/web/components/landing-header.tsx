@@ -29,16 +29,50 @@ export function Header() {
     );
     for (const node of document.querySelectorAll(".landing main section"))
       observer.observe(node);
-    // The illustration extends behind the navigation only at the top.
-    function shadeHeader() {
-      header.current?.toggleAttribute("data-scrolled", window.scrollY > 12);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const nav = header.current;
+    if (!nav) return;
+    // Ignore tiny trackpad reversals and overscroll bounce on touch screens.
+    let previous = window.scrollY;
+    function followScroll() {
+      const y = Math.max(
+        0,
+        Math.min(
+          window.scrollY,
+          document.documentElement.scrollHeight - window.innerHeight,
+        ),
+      );
+      if (y > 0 && Math.abs(y - previous) < 6) return;
+      nav?.toggleAttribute("data-away", y > previous && y > 0);
+      nav?.toggleAttribute("data-scrolled", y > 6);
+      previous = y;
     }
-    shadeHeader();
-    window.addEventListener("scroll", shadeHeader, { passive: true });
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", shadeHeader);
-    };
+    nav.toggleAttribute("data-scrolled", previous > 6);
+    window.addEventListener("scroll", followScroll, { passive: true });
+    return () => window.removeEventListener("scroll", followScroll);
+  }, []);
+
+  useEffect(() => {
+    // Trigger each entrance once when its content reaches the viewport.
+    // Nothing starts hidden if scripting or motion is unavailable.
+    const arrivals = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          target.setAttribute("data-arrived", "");
+          arrivals.unobserve(target);
+        }
+      },
+      { rootMargin: "0px 0px -24px" },
+    );
+    const targets = document.querySelectorAll(
+      ".landing :is(.departures, .railway h2, .walk-steps, .ticket, .junction, .timetable, #privacy dl, .setup-commands, .landing-footer)",
+    );
+    for (const target of targets) arrivals.observe(target);
+    return () => arrivals.disconnect();
   }, []);
   useEffect(() => {
     if (!open) return;
