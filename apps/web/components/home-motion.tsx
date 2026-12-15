@@ -153,6 +153,12 @@ export function NightShift({ children }: { children: ReactNode }) {
             <p>{example.question}</p>
             <p>{example.answer}</p>
           </div>
+          {/* Announce manual choices without interrupting readers on every loop. */}
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            {playing
+              ? ""
+              : `${example.prompt} ${example.question} ${example.answer}`}
+          </p>
           <div className="examples">
             {examples.map(({ type }, i) => (
               <button
