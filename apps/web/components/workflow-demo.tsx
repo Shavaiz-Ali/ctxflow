@@ -1,18 +1,19 @@
 "use client";
-
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
-  FileText,
   GitBranch,
-  GitCommitHorizontal,
-  Terminal,
+  TrainFront,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useState } from "react";
 import { Copy } from "./copy";
 
 const steps = [
   {
     name: "Capture",
+    title: "Save the decision",
     text: "Tell Claude Code what to save through MCP, or record the decision yourself from the CLI.",
     command:
       'ctxflow capture decision "Use a 15-minute session timeout" --scope branch',
@@ -20,18 +21,21 @@ const steps = [
   },
   {
     name: "Preserve",
+    title: "Check the record",
     text: "Check the record in local SQLite. You can close the chat and still retrieve the decision.",
     command: "ctxflow context",
     result: "Use a 15-minute session timeout",
   },
   {
     name: "Hand off",
+    title: "Pass it to Codex",
     text: "Save a handoff for Codex. It references the context you recorded on this branch.",
     command: "ctxflow handoff --to codex",
     result: "Handoff saved for Codex",
   },
   {
     name: "Resume",
+    title: "Resume the session",
     text: "Ask Codex to call ctxflow_resume_context on the same branch, or inspect the handoff in your terminal.",
     command: "ctxflow resume",
     result: "Session timeout · 15 minutes",
@@ -40,101 +44,88 @@ const steps = [
 
 export function Workflow() {
   const [current, setCurrent] = useState(0);
-  const list = useRef<HTMLFieldSetElement>(null);
-  useEffect(() => {
-    // On wide screens the terminal stays pinned beside the step being read.
-    // Keep explicit step selection on touch layouts and with reduced motion.
-    const desktop = matchMedia(
-      "(min-width: 961px) and (min-height: 650px) and (prefers-reduced-motion: no-preference)",
-    );
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting)
-            setCurrent(Number(entry.target.getAttribute("data-index")));
-        }
-      },
-      { rootMargin: "-43% 0px -52%" },
-    );
-    function watch() {
-      observer.disconnect();
-      if (desktop.matches && list.current) {
-        for (const item of list.current.children) observer.observe(item);
-      }
-    }
-    watch();
-    desktop.addEventListener("change", watch);
-    return () => {
-      observer.disconnect();
-      desktop.removeEventListener("change", watch);
-    };
-  }, []);
+  const step = steps[current];
+  // Keep the controls mounted when the ticket changes so keyboard focus
+  // stays on the chosen stop, even when the last step loops to the first.
+  function move(delta: number) {
+    setCurrent((i) => (i + delta + steps.length) % steps.length);
+  }
   return (
     <div className="walkthrough">
-      <fieldset className="walk-steps" ref={list} aria-label="Handoff steps">
-        {steps.map(({ name, text }, index) => (
+      <fieldset className="walk-steps" aria-label="Handoff steps">
+        <div className="stop-track" aria-hidden="true">
+          <div
+            style={{ transform: `scaleX(${current / (steps.length - 1)})` }}
+          />
+        </div>
+        {steps.map(({ name }, index) => (
           <button
             key={name}
             type="button"
-            data-index={index}
+            data-passed={index < current}
             aria-controls="terminal"
             aria-pressed={current === index}
             onClick={() => setCurrent(index)}
           >
-            <GitCommitHorizontal size={22} />
-            <span>
-              <strong>{name}</strong>
-              <span>{text}</span>
-            </span>
+            <span aria-hidden="true" />
+            {name}
           </button>
         ))}
       </fieldset>
-      <div id="terminal">
-        <div className="step-meter" aria-hidden="true">
-          <span key={current}>0{current + 1} / 04</span>
-          <div>
-            <div
-              style={{ transform: `scaleX(${(current + 1) / steps.length})` }}
-            />
-          </div>
-        </div>
-        <p className="compact-step">{steps[current].text}</p>
-        <div className="shell">
-          <header>
-            <Terminal size={17} /> Terminal{" "}
+      <div className="ticket" id="terminal">
+        <div className="ticket-body">
+          <div className="ticket-line">
             <span>
-              <GitBranch size={14} />
+              <TrainFront size={17} />
+              Claude Code <ArrowRight size={16} /> Codex
+            </span>
+            <span>
+              <GitBranch size={15} />
               feat/auth
             </span>
-          </header>
-          <ol>
-            {steps.map(({ command, result, name }, index) => (
-              <li
-                key={name}
-                aria-current={index === current ? "step" : undefined}
-              >
-                <button
-                  type="button"
-                  aria-label={`${command} — Show ${name} step`}
-                  onClick={() => setCurrent(index)}
-                >
-                  <span aria-hidden="true">$</span>
-                  <code>{command}</code>
-                </button>
-                <Copy value={command} />
-                {current === index && (
-                  <p>
-                    <Check size={15} />
-                    {result}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <div key={step.name} className="ticket-copy">
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </div>
+          </div>
+          <div className="ticket-code">
+            <span aria-hidden="true">$</span>
+            <code>{step.command}</code>
+            <Copy value={step.command} />
+          </div>
+          <p className="ticket-result">
+            <Check size={17} />
+            {step.result}
+          </p>
         </div>
-        <p className="shell-caption">
-          Example session · Run these commands in a configured checkout.
-        </p>
+        <div className="ticket-stub" aria-hidden="true">
+          <span>Stop 0{current + 1} / 04</span>
+          <Image
+            key={step.name}
+            src="/night-shift/stamp.webp"
+            width={180}
+            height={180}
+            unoptimized
+            alt=""
+          />
+          <div className="barcode" />
+          <span>CTX — 000{current + 1}</span>
+        </div>
+      </div>
+      <div className="ticket-controls">
+        <button
+          type="button"
+          aria-label="Previous step"
+          onClick={() => move(-1)}
+        >
+          <ArrowLeft size={19} />
+        </button>
+        <p>Example commands for a configured checkout</p>
+        <button type="button" aria-label="Next step" onClick={() => move(1)}>
+          <ArrowRight size={19} />
+        </button>
       </div>
     </div>
   );
@@ -146,22 +137,24 @@ const branches = [
   { name: "fix/cache", record: "Refresh cached results every minute." },
 ];
 
-// The top and bottom paths fork from the same trunk. Keep each path's
-// length normalized so the travelling stroke always ends at its label.
+// The schematic and its live branch buttons use the same three row centers.
+// A normalized path length keeps travel time independent of the selected fork.
 const rails = [
-  "M4 90H60 C128 90 92 28 170 28H340",
-  "M4 90H340",
-  "M4 90H129 C202 90 175 152 252 152H340",
+  "M0 150 H94 Q106 150 116 140 L196 60 Q206 50 222 50 H500",
+  "M0 150 H500",
+  "M0 150 H216 Q226 150 236 160 L316 240 Q326 250 342 250 H500",
 ];
 export function BranchExplorer() {
   const [selected, setSelected] = useState(1);
   const branch = branches[selected];
   return (
-    <div className="git-demo">
-      <div className="git-tree">
+    <div className="atlas">
+      <div className="junction">
+        <div className="hub" aria-hidden="true">
+          <TrainFront size={21} />
+        </div>
         <svg
-          className="git-lines"
-          viewBox="0 0 340 180"
+          viewBox="0 0 500 300"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
@@ -170,39 +163,32 @@ export function BranchExplorer() {
           ))}
           <path
             key={branch.name}
-            className="selected-line"
+            className="active-rail"
             pathLength={1}
             d={rails[selected]}
           />
-          {/* Fixed-width round caps keep commit markers circular on narrow screens. */}
           <path
-            className="commit-points"
-            d="M6 90h.01 M60 90h.01 M129 90h.01 M170 28h.01 M248 90h.01 M252 152h.01"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
+            className="interchanges"
+            d="M94 150h.01 M216 150h.01 M294 50h.01 M410 50h.01 M365 150h.01 M410 250h.01"
           />
         </svg>
         <fieldset aria-label="Switch example branch">
-          {branches.map(({ name }, index) => (
+          {branches.map(({ name }, i) => (
             <button
               type="button"
               key={name}
-              aria-pressed={index === selected}
-              onClick={() => setSelected(index)}
+              aria-pressed={i === selected}
+              onClick={() => setSelected(i)}
             >
-              <GitCommitHorizontal size={18} />
               {name}
-              {selected === index && <Check size={15} />}
+              {selected === i && <Check size={16} />}
             </button>
           ))}
         </fieldset>
       </div>
-      <div className="git-records" aria-live="polite">
+      <div className="records" aria-live="polite">
         <div>
-          <span>
-            <FileText size={15} />
-            Project rule
-          </span>
+          <span>All branches</span>
           <p>Run pnpm test before committing.</p>
         </div>
         <div key={branch.name}>
