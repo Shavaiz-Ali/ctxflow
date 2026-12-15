@@ -74,8 +74,7 @@
 .rail-link:hover {
   color: var(--gold);
 }
-.railway .icon-button:hover,
-.landing-footer .icon-button:hover {
+.railway .icon-button:hover {
   background: #ffffff1a;
   color: white;
 }
@@ -598,19 +597,21 @@
 }
 .sunrise {
   position: relative;
-  margin-top: -9vw;
-  height: 43vw;
+  /* Crop spare sky on wide screens, preserving the bridge near the bottom. */
+  margin-top: max(-11vw, -12rem);
+  height: clamp(18rem, 35vw, 44rem);
+  overflow: clip;
   mask-image: linear-gradient(transparent, #000 34%, #000 84%, transparent);
 }
 .sunrise img {
   object-fit: cover;
-  object-position: 68% center;
+  object-position: 68% 76%;
 }
 .landing-footer .lane:first-child {
   display: grid;
   grid-template-columns: 2fr repeat(3, 1fr);
   gap: 2.3rem;
-  padding-block: 3.5rem;
+  padding-block: 1.15rem 2.4rem;
 }
 .landing-footer nav {
   display: grid;
@@ -633,28 +634,18 @@
   color: var(--gold);
   margin-bottom: 0.38rem;
 }
-.landing-footer a:hover {
+.landing-footer a:hover,
+.end-line button:hover {
   color: var(--gold);
 }
-.theme-choice {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  color: var(--soft);
-  font-size: 0.92rem;
-}
-.landing-footer .theme-trigger {
-  color: var(--text);
-  border: 1px solid var(--edge);
-}
 .end-line,
-.end-line a {
+.end-line button {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 .end-line {
-  padding: 2rem 0;
+  padding: 1.4rem 0;
   border-top: 1px solid var(--edge);
   font: var(--micro);
   text-transform: uppercase;
@@ -671,8 +662,10 @@
   );
   order: 1;
 }
-.end-line a {
+.end-line button {
   order: 2;
+  text-transform: inherit;
+  letter-spacing: inherit;
 }
 .end-line svg {
   padding: 0.7rem;
@@ -883,13 +876,13 @@
     font-size: 0.98rem;
   }
   .sunrise {
-    height: 72vw;
-    margin-top: -5vw;
+    height: 60vw;
+    margin-top: -10vw;
   }
   .landing-footer .lane:first-child {
     grid-template-columns: 1fr 1fr;
-    gap: 2rem 1rem;
-    padding-block: 2.5rem;
+    gap: 1.5rem 1rem;
+    padding-block: 1rem 1.75rem;
   }
   .landing-footer nav:last-child {
     grid-column: 1 / -1;
@@ -933,52 +926,128 @@
     font-size: 0.65rem;
   }
 }
-/* Native view timelines keep scroll reversible. Without them (or with
-   reduced motion), every section starts in its final, readable position. */
+/* Each scene enters on its own clock, so stopping a scroll never leaves
+   commands or links blurred. Only the scenic zoom follows scroll position. */
 @media (prefers-reduced-motion: no-preference) {
+  .railway,
+  .landing-footer {
+    --arrive: cubic-bezier(0.18, 0.78, 0.23, 1);
+  }
+  .railway h2[data-arrived] {
+    animation: lift-title 0.76s var(--arrive) backwards;
+  }
+  .railway h2[data-arrived] em {
+    display: inline-block;
+    animation: night-arrival 0.7s 0.12s var(--arrive) backwards;
+  }
+  @media (max-width: 760px) {
+    .railway h2[data-arrived] em {
+      display: block;
+    }
+  }
+  .railway h2[data-arrived] + p,
   .ticket-copy,
   .records > div:last-child {
-    animation: cf-appear 0.36s ease-out both;
+    animation: cf-appear 0.45s ease-out backwards;
   }
-  .ticket-stub img {
-    animation: stamp-ticket 0.44s ease-out both;
+  .walk-steps[data-arrived] .stop-track {
+    transform-origin: left;
+    animation: line-grow 0.84s var(--arrive) backwards;
+  }
+  .ticket[data-arrived] {
+    animation: issue-ticket 0.82s var(--arrive) backwards;
+  }
+  .ticket[data-arrived] .ticket-stub img {
+    animation: stamp-ticket 0.46s 0.26s ease-out backwards;
   }
   .stop-track div {
     transition: transform 0.5s ease;
   }
-  .active-rail {
+  .junction[data-arrived] .active-rail {
     stroke-dasharray: 1;
-    animation: trace-route 0.65s ease-out;
+    animation: trace-route 0.9s var(--arrive) backwards;
+  }
+  .timetable[data-arrived] {
+    animation: board-in 0.68s var(--arrive) backwards;
+  }
+  .timetable[data-arrived] .flap {
+    animation: flip-channel 0.52s ease-out backwards;
+    animation-delay: var(--delay, 0.1s);
   }
   .timetable a:hover .flap {
-    animation: flip-channel 0.4s ease-out;
+    transform: translateY(-1px);
+  }
+  :is(.junction, .setup-commands, #privacy dl, .landing-footer)[data-arrived]
+    :is(fieldset button, .install-command, dl > div, nav) {
+    animation: step-in 0.64s var(--delay, 0s) var(--arrive) backwards;
+  }
+  :is(
+      .junction fieldset,
+      .setup-commands,
+      #privacy dl,
+      .timetable,
+      .landing-footer .lane
+    )
+    > :nth-child(2) {
+    --delay: 0.1s;
+  }
+  :is(
+      .junction fieldset,
+      .setup-commands,
+      #privacy dl,
+      .timetable,
+      .landing-footer .lane
+    )
+    > :nth-child(3) {
+    --delay: 0.2s;
+  }
+  :is(.timetable, .landing-footer .lane) > :nth-child(4) {
+    --delay: 0.3s;
+  }
+  .timetable > :nth-child(5) {
+    --delay: 0.4s;
+  }
+  .timetable > :nth-child(6) {
+    --delay: 0.5s;
   }
   @supports (animation-timeline: view()) {
-    .railway h2,
-    .ticket,
-    .timetable,
-    .records,
-    #privacy dl > div,
     .sunrise img {
-      animation: night-arrival linear both;
+      animation: approach linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 14%;
-    }
-    .ticket {
-      animation-name: issue-ticket;
-    }
-    .flap {
-      animation: flip-channel linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 13%;
-    }
-    .sunrise img {
-      animation-name: approach;
       animation-range: entry 0% entry 100%;
     }
-    .sunrise {
-      overflow: clip;
-    }
+  }
+}
+@keyframes lift-title {
+  from {
+    opacity: 0;
+    transform: translateY(1.6rem);
+    clip-path: inset(0 -1em 90%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(-0.35em -1em);
+  }
+}
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translateY(2rem) rotateX(-7deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes issue-ticket {
