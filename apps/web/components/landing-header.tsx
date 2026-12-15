@@ -1,16 +1,14 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { repository } from "../lib/navigation";
 import { Brand, GitHubMark } from "./brand";
-import { ThemeMenu } from "./header-actions";
 
 const links = [
   ["#workflow", "How it works"],
   ["#integrations", "Integrations"],
-  ["#privacy", "Privacy"],
   ["/docs", "Docs"],
 ];
 
@@ -29,9 +27,18 @@ export function Header() {
       },
       { rootMargin: "-12% 0px -76%" },
     );
-    for (const node of document.querySelectorAll(".landing main > section"))
+    for (const node of document.querySelectorAll(".landing main section"))
       observer.observe(node);
-    return () => observer.disconnect();
+    // The illustration extends behind the navigation only at the top.
+    function shadeHeader() {
+      header.current?.toggleAttribute("data-scrolled", window.scrollY > 12);
+    }
+    shadeHeader();
+    window.addEventListener("scroll", shadeHeader, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", shadeHeader);
+    };
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -82,7 +89,6 @@ export function Header() {
               onClick={() => setOpen(false)}
             >
               {label}
-              {href === "/docs" && <ArrowUpRight size={14} />}
             </Link>
           ))}
           <a className="mobile-git" href={repository}>
@@ -90,16 +96,15 @@ export function Header() {
           </a>
         </nav>
         <div className="landing-tools">
-          <ThemeMenu />
           <a className="landing-git" href={repository}>
-            <GitHubMark /> GitHub
+            GitHub <ArrowUpRight size={18} />
           </a>
           <Link
             className="action"
             href="/docs/quickstart"
             onClick={() => setOpen(false)}
           >
-            Get started <ArrowRight size={15} />
+            Get started <ArrowUpRight size={18} />
           </Link>
         </div>
       </div>

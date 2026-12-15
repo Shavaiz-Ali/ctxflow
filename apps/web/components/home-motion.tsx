@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, Database, GitBranch, Pause, Play } from "lucide-react";
+import { GitBranch, Pause, Play } from "lucide-react";
 import { useInView } from "motion/react";
+import Image from "next/image";
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
@@ -26,143 +28,151 @@ const examples = [
   },
 ];
 
-type Playback = "running" | "paused" | "complete";
-
-export function Exchange({ children }: { children: ReactNode }) {
+export function NightShift({ children }: { children: ReactNode }) {
   const [index, setIndex] = useState(0);
-  const [playback, setPlayback] = useState<Playback>("complete");
-  const [reduced, setReduced] = useState(true);
-  const stage = useRef<HTMLElement>(null);
-  const visible = useInView(stage, { amount: 0.32 });
+  const [playing, setPlaying] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const visible = useInView(stage);
   const example = examples[index];
 
   useEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     function syncMotion() {
-      setReduced(preference.matches);
-      setPlayback(preference.matches ? "complete" : "running");
+      setPlaying(!preference.matches);
     }
     syncMotion();
     preference.addEventListener("change", syncMotion);
     return () => preference.removeEventListener("change", syncMotion);
   }, []);
 
-  // Each example gets a fresh timeline. Waiting for its fade-out keeps the
-  // reading time and the transfer in sync, even when paused off screen.
-  function selectExample(next: number) {
-    if (next === index) return;
-    setIndex(next);
-    // A manual selection while paused should show the complete conversation.
-    if (playback === "paused") setPlayback("complete");
-  }
-  const state = playback === "running" && !visible ? "paused" : playback;
-  return (
-    <section
-      ref={stage}
-      className="exchange"
-      aria-label="Interactive agent handoff example"
+  const toggle = (
+    <button
+      type="button"
+      className="playback"
+      aria-label={playing ? "Pause handoff" : "Play handoff"}
+      onClick={() => setPlaying(!playing)}
     >
-      <div className="exchange-stage" key={example.type} data-play={state}>
-        <div className="session sender">
-          <div className="session-heading">
-            <Icon name="claude" size={22} />
-            Claude Code{" "}
+      {playing ? (
+        <Pause fill="currentColor" size={16} />
+      ) : (
+        <Play fill="currentColor" size={16} />
+      )}
+    </button>
+  );
+
+  return (
+    <div className="night" ref={stage} data-running={playing && visible}>
+      <section className="landing-hero" aria-labelledby="promise">
+        <picture>
+          <source
+            media="(max-aspect-ratio: 1/1)"
+            srcSet="/night-shift/mobile.webp"
+          />
+          <Image
+            src="/night-shift/city.webp"
+            alt=""
+            fill
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
+          />
+        </picture>
+        <div className="sky">
+          <h1 id="promise">
+            <span>Pick up where</span>{" "}
             <span>
-              <GitBranch size={14} />
-              feat/auth
+              you <em>left off</em>
+              <b>.</b>
             </span>
-          </div>
-          <div className="session-body">
-            <p>
-              <span aria-hidden="true">›</span>
-              {example.prompt}
-            </p>
-            <div className="session-result">
-              <Check size={16} /> {example.type} saved to branch
-            </div>
+          </h1>
+          <p>
+            Carry decisions between coding agents.
+            <br />
+            Stored locally, scoped to your Git branch.
+          </p>
+          {children}
+        </div>
+        <Link className="platform origin" href="/docs/integrations/claude-code">
+          Claude Code
+        </Link>
+        <Link className="platform destination" href="/docs/integrations/codex">
+          Codex
+        </Link>
+        <div className="rail" aria-hidden="true">
+          <div className="train">
+            <Image
+              src="/night-shift/train.webp"
+              alt=""
+              fill
+              unoptimized
+              loading="eager"
+            />
           </div>
         </div>
-        <div className="exchange-art">
-          {children}
+        <div className="journey">
+          {toggle}
+          <a href="#handoff" title="See the handoff">
+            0{index + 1} / {example.type}
+          </a>
+          {/* The train and marker share a CSS clock. Only change React state on
+              arrival, so pausing or leaving the scene keeps both in sync. */}
+          <div className="route">
+            <div
+              className="marker"
+              onAnimationIteration={() =>
+                setIndex((i) => (i + 1) % examples.length)
+              }
+            />
+          </div>
           <span>
-            <Database size={14} /> Local SQLite
+            <GitBranch size={24} /> feat/auth
           </span>
         </div>
-        <div className="session receiver">
-          <div className="session-heading">
-            <Icon name="codex" size={22} />
-            Codex{" "}
-            <span>
-              <GitBranch size={14} />
-              feat/auth
-            </span>
+      </section>
+      <section id="handoff" aria-labelledby="demo-title">
+        <Image src="/night-shift/station.webp" alt="" fill unoptimized />
+        <div className="departures">
+          <div className="board-heading">
+            Handoff received <span>feat/auth</span>
           </div>
-          <div
-            className="session-body"
-            onAnimationEnd={(event) => {
-              if (
-                event.target === event.currentTarget &&
-                event.animationName === "cf-conversation"
-              )
-                setIndex((current) => (current + 1) % examples.length);
-            }}
-          >
-            <p>
-              <span aria-hidden="true">›</span>
-              {example.question}
-            </p>
-            <div className="reading" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className="session-result">
-              <span aria-hidden="true">↳</span>
-              {example.answer}
-            </div>
+          <h2 id="demo-title">
+            Same branch.
+            <br />
+            <em>New session.</em>
+          </h2>
+          <div className="transcript" key={example.type}>
+            <strong>
+              <Icon name="claude" size={21} />
+              Claude Code
+            </strong>
+            <p>{example.prompt}</p>
+            <strong>
+              <Icon name="codex" size={21} />
+              Codex
+            </strong>
+            <p>{example.question}</p>
+            <p>{example.answer}</p>
           </div>
+          <div className="examples">
+            {examples.map(({ type }, i) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={index === i}
+                onClick={() => {
+                  // Let a reader finish a manually selected example at their own pace.
+                  setPlaying(false);
+                  setIndex(i);
+                }}
+              >
+                {type}
+              </button>
+            ))}
+            {toggle}
+          </div>
+          <a href="#workflow">How it works ↓</a>
         </div>
-      </div>
-      <fieldset
-        className="exchange-controls"
-        aria-label="Choose a handoff example"
-      >
-        {examples.map(({ type }, i) => (
-          <button
-            key={type}
-            type="button"
-            aria-pressed={index === i}
-            onClick={() => selectExample(i)}
-          >
-            {type}
-          </button>
-        ))}
-        {!reduced && (
-          <button
-            className="exchange-toggle"
-            type="button"
-            onClick={() =>
-              setPlayback(playback === "running" ? "paused" : "running")
-            }
-            aria-label={
-              playback === "running" ? "Pause handoff" : "Play handoff"
-            }
-          >
-            {playback === "running" ? (
-              <Pause size={14} fill="currentColor" />
-            ) : (
-              <Play size={14} fill="currentColor" />
-            )}
-          </button>
-        )}
-      </fieldset>
-      {/* Only announce on demand. Automatic updates would interrupt screen readers. */}
-      <p
-        className="sr-only"
-        aria-live={playback === "running" ? "off" : "polite"}
-      >
-        {example.prompt} {example.answer}
-      </p>
-    </section>
+      </section>
+    </div>
   );
 }

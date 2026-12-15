@@ -1,9 +1,7 @@
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronRight,
   Database,
   GitBranch,
   Layers,
@@ -13,18 +11,18 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Brand, GitHubMark } from "../components/brand";
+import { Brand } from "../components/brand";
 import { Copy } from "../components/copy";
-import { Exchange } from "../components/home-motion";
+import { ThemeMenu } from "../components/header-actions";
+import { NightShift } from "../components/home-motion";
 import { Icon } from "../components/icons";
-import { KineticHero } from "../components/kinetic-hero";
 import { Header } from "../components/landing-header";
-import { MemoryCore, SignalBus } from "../components/memory-core";
 import { BranchExplorer, Workflow } from "../components/workflow-demo";
 import { repository } from "../lib/navigation";
 import "./home.css";
+import "./night-shift.css";
 
-const title = "CtxFlow — Switch agents. Keep context.";
+const title = "CtxFlow — Pick up where you left off.";
 const description =
   "Keep coding decisions and tasks on your machine. Pick up the same Git branch in Claude Code, Codex, or T3 Code with Codex.";
 export const metadata: Metadata = {
@@ -92,73 +90,6 @@ function Command({ value }: { value: string }) {
       <code>{value}</code>
       <Copy value={value} />
     </div>
-  );
-}
-
-function Hero() {
-  return (
-    <>
-      <section className="landing-hero" aria-labelledby="promise">
-        <KineticHero
-          announcement={
-            <Link href="/docs/changelog" className="announcement">
-              <span>Beta</span> Multi-agent support <ChevronRight size={15} />
-            </Link>
-          }
-        >
-          <p>
-            CtxFlow saves decisions and tasks on your machine, scoped to your
-            Git branch. Pick up in Codex where you left off in Claude Code.
-          </p>
-          <div className="hero-actions">
-            <Link href="/docs/quickstart" className="action primary">
-              Get started <ArrowRight size={18} />
-            </Link>
-            <a className="hero-source" href={repository}>
-              <GitHubMark />
-              View on GitHub
-            </a>
-          </div>
-          <Command value={install} />
-        </KineticHero>
-        <div className="hero-index lane">
-          <a href="#handoff" className="explore">
-            <ArrowDown size={16} />
-            See it in action
-          </a>
-          <div className="host-links">
-            {agents.map(({ slug, name, icon, status }) => (
-              <Link
-                key={slug}
-                href={`/docs/integrations/${slug}`}
-                title={`${name} · ${status}`}
-              >
-                <Icon name={icon} size={20} />
-                {name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section id="handoff" className="demo-band" aria-labelledby="demo-title">
-        <div className="lane">
-          <p className="section-label">
-            <Layers size={16} />
-            Interactive example
-          </p>
-          <h2 id="demo-title">
-            One branch. <span>Two agents.</span>
-          </h2>
-          <p className="body-copy">
-            Save a decision in Claude Code. Pick it up in Codex.
-          </p>
-          <Exchange>
-            <SignalBus />
-            <MemoryCore />
-          </Exchange>
-        </div>
-      </section>
-    </>
   );
 }
 
@@ -323,9 +254,11 @@ function Footer() {
         <div>
           <Brand />
           <p>Open source · Apache 2.0</p>
+          <ThemeMenu />
         </div>
         <nav aria-label="Resources">
           <strong>Resources</strong>
+          <a href="#privacy">Privacy</a>
           <Link href="/docs">Documentation</Link>
           <Link href="/docs/integrations">Integrations</Link>
           <Link href="/docs/reference/cli">CLI reference</Link>
@@ -370,7 +303,9 @@ export default function Home() {
       </a>
       <Header />
       <main id="home-main" tabIndex={-1}>
-        <Hero />
+        <NightShift>
+          <Command value={install} />
+        </NightShift>
         <section
           id="workflow"
           className="lane chapter"
