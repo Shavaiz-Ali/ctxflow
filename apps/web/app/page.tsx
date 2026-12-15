@@ -1,15 +1,13 @@
 import {
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
-  Check,
   Database,
-  GitBranch,
-  Layers,
   LockKeyhole,
   Settings2,
-  Terminal,
 } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Brand } from "../components/brand";
 import { Copy } from "../components/copy";
@@ -21,6 +19,7 @@ import { BranchExplorer, Workflow } from "../components/workflow-demo";
 import { repository } from "../lib/navigation";
 import "./home.css";
 import "./night-shift.css";
+import "./journey.css";
 
 const title = "CtxFlow — Pick up where you left off.";
 const description =
@@ -63,7 +62,7 @@ const agents = [
     icon: "t3",
     status: "Beta",
     detail:
-      "A two-way handoff was verified between T3 Code with Codex and standalone Codex using explicit MCP calls.",
+      "Use explicit MCP calls to hand work between T3 Code with Codex and standalone Codex in either direction.",
   },
   {
     slug: "cursor",
@@ -71,7 +70,7 @@ const agents = [
     icon: "cursor",
     status: "Preview",
     detail:
-      "Workspace configuration tested for the IDE and CLI. Live delivery still needs verification.",
+      "IDE and CLI settings have been tested. Live context delivery still needs verification.",
   },
   {
     slug: "antigravity",
@@ -95,94 +94,75 @@ function Command({ value }: { value: string }) {
 
 function Integrations() {
   return (
-    <section
-      id="integrations"
-      className="lane chapter"
-      aria-labelledby="agents-title"
-    >
-      <div className="intro">
-        <div>
-          <p className="section-label">
-            <Layers size={16} /> Integrations
-          </p>
-          <h2 id="agents-title">
-            Choose your <span>next agent.</span>
-          </h2>
+    <section id="integrations" aria-labelledby="agents-title">
+      <Image
+        src="/night-shift/hall.webp"
+        className="scenery"
+        alt=""
+        fill
+        unoptimized
+      />
+      <div className="lane">
+        <p className="stop-name">03 / Integrations</p>
+        <h2 id="agents-title">
+          Choose your <em>next agent.</em>
+        </h2>
+        <div className="timetable">
+          <div className="board-labels" aria-hidden="true">
+            <span>Agent</span>
+            <span>Channel</span>
+            <span>Support</span>
+          </div>
+          {agents.map(({ slug, name, icon, status, detail }) => (
+            <Link href={`/docs/integrations/${slug}`} key={slug}>
+              <strong>
+                <Icon name={icon} size={25} />
+                {name}
+              </strong>
+              <span className="flap" data-channel={status}>
+                {status}
+              </span>
+              <p>{detail}</p>
+              <ArrowUpRight size={19} />
+            </Link>
+          ))}
         </div>
-        <p>
-          Claude Code and Codex work with the stable CLI. Install the beta for
-          T3 Code and the two previews.
-        </p>
-      </div>
-      <div className="agent-list">
-        {agents.map(({ slug, icon, name, detail, status }) => (
-          <Link href={`/docs/integrations/${slug}`} key={slug}>
-            <strong>
-              <Icon name={icon} size={28} />
-              {name}
-            </strong>
-            <span>{status}</span>
-            <p>{detail}</p>
-            <ArrowUpRight size={20} />
+        <div className="connections">
+          <Link className="rail-link" href="/docs/integrations">
+            Compare integrations <ArrowRight size={17} />
           </Link>
-        ))}
-      </div>
-      <div className="beta-install">
-        <Link className="inline-link" href="/docs/integrations">
-          Compare integrations <ArrowRight size={16} />
-        </Link>
-        <Command value={`${install}@beta`} />
+          <div>
+            <span>Beta &amp; previews</span>
+            <Command value={`${install}@beta`} />
+          </div>
+        </div>
       </div>
     </section>
-  );
-}
-
-// Adjacent curves meet at the same two endpoints. The scroll timeline draws
-// them as a single ribbon without a second canvas or another animation loop.
-function Threads() {
-  return (
-    <svg
-      className="threads"
-      aria-hidden="true"
-      viewBox="0 0 540 150"
-      fill="none"
-    >
-      {Array.from({ length: 36 }, (_, i) => {
-        const r = i / 35;
-        const line = `M -2 84 C 98 ${68 - r * 49}, 120 ${-46 + 182 * r}, 252 ${70 + 30 * r} S 404 ${146 - 176 * r}, 542 68`;
-        return <path key={line} d={line} pathLength={1} />;
-      })}
-    </svg>
   );
 }
 
 function Privacy() {
   return (
     <section id="privacy" aria-labelledby="privacy-title">
-      <div className="lane chapter split">
-        <div>
-          <p className="section-label">
-            <LockKeyhole size={15} /> Privacy
-          </p>
-          <h2 id="privacy-title">
-            Local storage.
-            <br />
-            <span>Explicit choices.</span>
-          </h2>
-          <p className="body-copy">
-            You decide what to capture, which hosts to connect, and when to
-            share a record.
-          </p>
-          <Link className="inline-link" href="/docs/reference/local-storage">
-            Review storage and backups <ArrowRight size={16} />
-          </Link>
-          <Threads />
-        </div>
+      <Image
+        src="/night-shift/cabin.webp"
+        className="scenery"
+        alt=""
+        fill
+        unoptimized
+      />
+      <div className="lane">
+        <p className="stop-name">04 / Privacy</p>
+        <h2 id="privacy-title">
+          What stays
+          <br />
+          <em>on your machine?</em>
+        </h2>
         <dl>
           <div>
             <dt>
-              <Database />
-              On your machine
+              <Database size={21} />
+              Local storage
             </dt>
             <dd>
               CtxFlow stores records in unencrypted SQLite. Run{" "}
@@ -191,17 +171,17 @@ function Privacy() {
           </div>
           <div>
             <dt>
-              <Settings2 />
+              <Settings2 size={21} />
               Opt-in capture
             </dt>
             <dd>
-              Automatic capture saves filtered activity metadata. Raw prompts,
-              transcripts, and file contents stay outside automatic capture.
+              Automatic capture saves filtered activity metadata. It leaves out
+              raw prompts, transcripts and file contents.
             </dd>
           </div>
           <div>
             <dt>
-              <Check />
+              <LockKeyhole size={21} />
               Agent access
             </dt>
             <dd>
@@ -210,6 +190,9 @@ function Privacy() {
             </dd>
           </div>
         </dl>
+        <Link className="rail-link" href="/docs/reference/local-storage">
+          Storage and backups <ArrowRight size={17} />
+        </Link>
       </div>
     </section>
   );
@@ -217,31 +200,29 @@ function Privacy() {
 
 function GetStarted() {
   return (
-    <section
-      id="start"
-      className="lane chapter split"
-      aria-labelledby="start-title"
-    >
-      <div>
-        <p className="section-label">
-          <Terminal size={17} /> Quickstart
-        </p>
+    <section id="start" aria-labelledby="start-title">
+      <div className="lane">
+        <p className="stop-name">05 / Quickstart</p>
         <h2 id="start-title">
-          Start your <span>first handoff.</span>
+          Make your <em>first handoff.</em>
         </h2>
-        <p className="body-copy">
-          Use Git and Node.js 24.14+ in the 24.x line, or Node.js 26. Run setup
-          in your checkout, review the proposed edits and approve access in each
-          host.
+        <p>
+          Use Git and Node.js 24.14+ in the 24.x line, or Node.js 26.
+          <br />
+          Run setup in your checkout and review the changes before approving
+          access.
         </p>
-        <Link className="action primary" href="/docs/quickstart">
-          Read the quickstart <ArrowRight size={17} />
+        <div className="setup-commands">
+          <Command value={install} />
+          <Command value="ctxflow setup" />
+          <Command value="ctxflow doctor" />
+        </div>
+        <Link className="action" href="/docs/quickstart">
+          Read the quickstart <ArrowUpRight size={18} />
         </Link>
       </div>
-      <div className="setup-commands">
-        <Command value={install} />
-        <Command value="ctxflow setup" />
-        <Command value="ctxflow doctor" />
+      <div className="sunrise">
+        <Image src="/night-shift/dawn.webp" alt="" fill unoptimized />
       </div>
     </section>
   );
@@ -254,7 +235,9 @@ function Footer() {
         <div>
           <Brand />
           <p>Open source · Apache 2.0</p>
-          <ThemeMenu />
+          <div className="theme-choice">
+            <ThemeMenu /> Docs theme
+          </div>
         </div>
         <nav aria-label="Resources">
           <strong>Resources</strong>
@@ -284,12 +267,11 @@ function Footer() {
           </a>
         </nav>
       </div>
-      <div className="signoff lane" aria-hidden="true">
+      <div className="end-line lane">
         <span>CtxFlow</span>
-        <svg aria-hidden="true" viewBox="0 0 120 120" fill="none">
-          <rect x="6" y="42" width="72" height="72" rx="18" />
-          <rect x="42" y="6" width="72" height="72" rx="18" />
-        </svg>
+        <a href="#home-main">
+          Back to top <ArrowUp size={17} />
+        </a>
       </div>
     </footer>
   );
@@ -306,61 +288,52 @@ export default function Home() {
         <NightShift>
           <Command value={install} />
         </NightShift>
-        <section
-          id="workflow"
-          className="lane chapter"
-          aria-labelledby="workflow-title"
-        >
-          <div className="intro">
-            <div>
-              <p className="section-label">
-                <Terminal size={17} />
-                How it works
-              </p>
+
+        <div className="railway">
+          <section id="workflow" aria-labelledby="workflow-title">
+            <div className="lane">
+              <p className="stop-name">01 / How it works</p>
               <h2 id="workflow-title">
-                One decision.
-                <br />
-                <span>Four steps.</span>
+                One decision. <em>Four stops.</em>
               </h2>
+              <p>Follow a session timeout from Claude Code to Codex.</p>
+              <Workflow />
             </div>
-            <p>
-              Your team agreed on a 15-minute timeout in Claude Code. Before you
-              switch to Codex, save that decision on the branch where it
-              matters.
-            </p>
-          </div>
-          <Workflow />
-        </section>
-        <section id="branches" aria-labelledby="scope-title">
-          <div className="lane chapter split">
-            <div>
-              <p className="section-label">
-                <GitBranch size={16} />
-                Git-aware context
-              </p>
-              <h2 id="scope-title">
-                New branch.
-                <br />
-                <span>New context.</span>
-              </h2>
-              <p className="body-copy">
-                Choose a branch to see its decisions alongside the shared
-                project rule. Linked worktrees share project rules, while
-                independent clones get separate project identities.
-              </p>
-              <Link
-                className="inline-link"
-                href="/docs/core-concepts#projects-and-branches"
-              >
-                Explore Git scope <ArrowRight size={16} />
-              </Link>
+          </section>
+          <section id="branches" aria-labelledby="scope-title">
+            <Image
+              className="scenery"
+              src="/night-shift/map.webp"
+              alt=""
+              fill
+              unoptimized
+            />
+            <div className="lane">
+              <div className="map-title">
+                <p className="stop-name">02 / Git-aware context</p>
+                <h2 id="scope-title">
+                  Switch tracks.
+                  <br />
+                  <em>Keep your place.</em>
+                </h2>
+                <p>
+                  Pick a Git branch to see which decision changes and which
+                  project rule travels with you.
+                </p>
+                <Link
+                  className="rail-link"
+                  href="/docs/core-concepts#projects-and-branches"
+                >
+                  Explore Git scope <ArrowRight size={17} />
+                </Link>
+              </div>
+              <BranchExplorer />
             </div>
-            <BranchExplorer />
-          </div>
-        </section>
-        <Integrations />
-        <Privacy />
-        <GetStarted />
+          </section>
+          <Integrations />
+          <Privacy />
+          <GetStarted />
+        </div>
       </main>
       <Footer />
     </div>

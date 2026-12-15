@@ -56,17 +56,6 @@
     .landing-git,
     .action,
     .install-command,
-    .section-label,
-    .inline-link,
-    .shell header,
-    .shell header span,
-    .shell li p,
-    .git-tree > div,
-    .git-tree button,
-    .git-records span,
-    .agent-list strong,
-    .beta-install,
-    dt,
     .landing-footer nav a
   ) {
   display: flex;
@@ -133,34 +122,20 @@
   color: var(--page);
 }
 .action svg,
-.inline-link svg,
-.agent-list a > svg:last-child {
+.rail-link svg,
+.timetable a > svg:last-child {
   transition: transform 0.2s;
 }
 .action:hover {
   transform: translateY(-2px);
 }
 .action:hover svg,
-.inline-link:hover svg {
+.rail-link:hover svg {
   transform: translateX(3px);
 }
 .action:active,
 .landing button:active {
   transform: scale(0.98);
-}
-.action.primary {
-  min-height: 3.08rem;
-  font-size: 0.96rem;
-  background: var(--primary-action);
-  color: white;
-  border: 1px solid #c1402b;
-  box-shadow:
-    inset 0 1px 0 #ffffff38,
-    0 2px 3px #be392118;
-  padding: 0.6rem 1.38rem;
-}
-.action.primary:hover {
-  background: var(--primary-action-hover);
 }
 .install-command {
   gap: 0.72rem;
@@ -191,16 +166,6 @@
 .landing .copy-status {
   font-family: var(--sans);
 }
-.shell header span {
-  margin-left: auto;
-  gap: 0.38rem;
-  font: normal 0.78rem var(--mono);
-  letter-spacing: 0;
-  color: var(--dim);
-}
-.chapter {
-  padding-block: clamp(5rem, 8vw, 7.65rem);
-}
 .landing h2 {
   font-size: clamp(2.55rem, 4.1vw, 3.8rem);
   letter-spacing: -0.057em;
@@ -208,389 +173,6 @@
   font-weight: 580;
   text-wrap: balance;
 }
-.section-label {
-  gap: 0.54rem;
-  font-size: 0.88rem;
-  color: var(--signal);
-  font-weight: 560;
-  margin-bottom: 1.28rem;
-}
-.intro,
-.split,
-.walkthrough {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 9%;
-  align-items: center;
-}
-.intro {
-  align-items: end;
-  margin-bottom: 3.4rem;
-}
-.body-copy,
-.intro > p {
-  font-size: clamp(1.05rem, 1.32vw, 1.2rem);
-  line-height: 1.65;
-  color: var(--soft);
-  letter-spacing: -0.014em;
-  max-width: 31rem;
-  text-wrap: pretty;
-}
-.body-copy {
-  margin-top: 1.25rem;
-}
-.inline-link {
-  gap: 0.55rem;
-  width: fit-content;
-  letter-spacing: -0.012em;
-  font-weight: 560;
-  margin-top: 1.6rem;
-}
-.inline-link:hover,
-.landing-footer nav a:hover {
-  color: var(--signal);
-}
-.walkthrough {
-  align-items: start;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.15fr);
-}
-.walk-steps {
-  min-width: 0;
-}
-.walk-steps button {
-  position: relative;
-  display: flex;
-  width: 100%;
-  align-items: start;
-  gap: 1.28rem;
-  text-align: left;
-  padding: 1.35rem 0;
-  color: var(--soft);
-}
-.walk-steps button::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 10px;
-  width: 1px;
-  background: var(--edge);
-}
-.walk-steps button:first-child::before {
-  top: 2.2rem;
-}
-.walk-steps button:last-child::before {
-  bottom: calc(100% - 2.2rem);
-}
-.walk-steps button > svg {
-  transform: rotate(90deg);
-  margin-top: 0.24rem;
-  background: var(--page);
-  color: var(--dim);
-}
-.walk-steps strong,
-.agent-list strong,
-.landing dt {
-  font-size: 1.28rem;
-  font-weight: 590;
-  letter-spacing: -0.035em;
-}
-.walk-steps button span span,
-.agent-list p,
-.landing dd,
-.compact-step {
-  display: block;
-  color: var(--soft);
-  font-size: 1rem;
-  margin-top: 0.45rem;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
-}
-.walk-steps button:is([aria-pressed="true"], :hover) {
-  color: var(--text);
-}
-.walk-steps button[aria-pressed="true"] svg {
-  color: var(--brand-accent);
-  stroke-width: 2.7;
-}
-.landing #terminal {
-  position: sticky;
-  top: max(6rem, 50vh - 13rem);
-}
-.compact-step {
-  display: none;
-}
-.shell {
-  color: #f3f3f0;
-  border-radius: 0.95rem;
-  background: #18191c;
-  box-shadow:
-    0 18px 44px -18px #10121640,
-    0 0 0 5px #8881;
-  overflow: hidden;
-  border: 1px solid #34363c;
-}
-.shell header {
-  gap: 0.67rem;
-  border-bottom: 1px solid #34363c;
-  padding: 1.05rem 1.4rem;
-  background: #202225;
-  font-weight: 530;
-}
-.shell header span {
-  color: #bebfc4;
-}
-.shell ol {
-  list-style: none;
-  padding: 1.4rem 0;
-}
-.shell li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  padding: 0.5rem 0.95rem 0.5rem 1.4rem;
-  border-left: 2px solid transparent;
-  color: #b9babf;
-  transition: background-color 0.24s;
-}
-.shell li[aria-current] {
-  background: #232426;
-  border-color: var(--brand-accent);
-  color: white;
-}
-.shell li > button {
-  display: flex;
-  align-items: baseline;
-  gap: 0.7rem;
-  text-align: left;
-  width: 100%;
-  font: normal 0.94rem / 1.7 var(--mono);
-  letter-spacing: -0.015em;
-}
-.shell li > button:hover {
-  color: white;
-}
-.shell li > button span {
-  color: #ff927f;
-}
-.shell code {
-  font: inherit;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-.shell .copy-button {
-  color: #bfc0c5;
-}
-.shell .copy-button:hover {
-  color: white;
-  background: #393a3d;
-}
-.shell .copy-status {
-  z-index: 2;
-}
-.shell li p {
-  font-size: 0.9rem;
-  gap: 0.46rem;
-  color: #93d6ad;
-  padding: 0.12rem 0 0.48rem 1.25rem;
-}
-.shell-caption {
-  font-size: 0.83rem;
-  color: var(--dim);
-  margin-top: 1rem;
-}
-.landing #branches {
-  background: var(--subtle);
-  border-block: 1px solid var(--edge);
-}
-.git-demo {
-  display: grid;
-  gap: 1.8rem;
-}
-.git-tree {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  font: normal 0.92rem var(--mono);
-}
-.git-tree fieldset {
-  display: grid;
-  gap: 1.05rem;
-}
-.git-lines {
-  width: 100%;
-  height: 11.2rem;
-  stroke: var(--trace);
-  stroke-width: 1.8;
-  fill: none;
-  overflow: visible;
-}
-.git-lines .commit-points {
-  stroke-width: 8;
-  fill: var(--surface);
-  stroke: var(--signal);
-}
-.git-lines .selected-line {
-  stroke: var(--brand-accent);
-  stroke-width: 3.2;
-}
-.git-tree button {
-  gap: 0.65rem;
-  min-width: 9.35rem;
-  height: 2.8rem;
-  position: relative;
-  padding-inline: 0.73rem;
-  color: var(--soft);
-  border: 1px solid var(--edge);
-  border-radius: 0.45rem;
-  background: var(--surface);
-}
-.git-tree button svg:last-child:not(:first-child) {
-  margin-left: auto;
-}
-.git-tree button:is(:hover, [aria-pressed="true"]) {
-  border-color: var(--signal);
-  color: var(--signal);
-}
-.git-records {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-block: 1px solid var(--edge);
-}
-.git-records > div {
-  padding: 1.4rem 0.5rem;
-  min-height: 8.6rem;
-}
-.git-records > div + div {
-  padding-left: 1.75rem;
-  border-left: 1px solid var(--edge);
-}
-.git-records span {
-  font: normal 0.85rem var(--mono);
-  gap: 0.55rem;
-  color: var(--soft);
-}
-.git-records > div + div span {
-  color: var(--signal);
-}
-.git-records p {
-  margin-top: 0.65rem;
-  font-size: 1.03rem;
-  letter-spacing: -0.014em;
-  font-weight: 520;
-}
-.agent-list {
-  border-bottom: 1px solid var(--edge);
-}
-.agent-list a {
-  display: grid;
-  grid-template-columns: 26% 12% 1fr auto;
-  align-items: center;
-  gap: 2rem;
-  border-top: 1px solid var(--edge);
-  padding: 1.6rem 0.55rem;
-}
-.agent-list strong {
-  gap: 0.92rem;
-  font-size: 1.18rem;
-}
-.agent-list span {
-  color: var(--soft);
-  font: normal 0.85rem var(--mono);
-}
-.agent-list p {
-  margin: 0;
-  max-width: 35rem;
-}
-.agent-list a:hover {
-  background: var(--subtle);
-}
-.agent-list a:hover > svg:last-child {
-  transform: translate(2px, -2px);
-  color: var(--signal);
-}
-.beta-install {
-  margin-top: 2.2rem;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.beta-install a {
-  margin: 0;
-}
-.landing #privacy {
-  background: #1a1b1e;
-  color: #f3f3f0;
-  --signal: #ff8977;
-  --soft: #bfc0c5;
-  --edge: #424348;
-}
-.landing dl > div {
-  padding-block: 1.55rem;
-  border-top: 1px solid var(--edge);
-}
-.landing dt {
-  gap: 0.82rem;
-  font-size: 1.13rem;
-}
-.landing dt svg {
-  width: 1.25rem;
-  color: var(--signal);
-}
-.landing dd {
-  margin-left: 2.07rem;
-}
-.landing dd code {
-  font-size: 0.91em;
-  color: #f3f3f0;
-}
-.landing #start .action {
-  margin-top: 1.8rem;
-}
-.setup-commands {
-  border-block: 1px solid var(--edge);
-}
-.setup-commands .install-command {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  width: 100%;
-  padding: 0.95rem 0.1rem;
-  font-size: 1rem;
-}
-.setup-commands .install-command + .install-command {
-  border-top: 1px dashed var(--edge);
-}
-.setup-commands .copy-control {
-  margin-left: auto;
-}
-.setup-commands .install-command > span {
-  color: var(--signal);
-}
-.landing-footer {
-  border-top: 1px solid var(--edge);
-}
-.landing-footer .lane {
-  padding-block: 3.6rem;
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: 2rem;
-}
-.landing-footer nav {
-  display: grid;
-  gap: 0.9rem;
-  align-content: start;
-}
-.landing-footer nav a,
-.landing-footer p {
-  color: var(--soft);
-  font-size: 0.9rem;
-  gap: 0.35rem;
-}
-.landing-footer strong {
-  font-weight: 600;
-}
-.landing-footer p {
-  margin-top: 0.55rem;
-}
-
 @keyframes cf-appear {
   from {
     opacity: 0;
@@ -605,7 +187,6 @@
   .landing-header .lane {
     animation: cf-appear 0.36s ease-out;
   }
-  .git-records > div + div,
   #landing-nav[data-open="true"] {
     animation: cf-appear 0.42s ease-out both;
   }
@@ -631,20 +212,6 @@
   }
   .landing-header nav {
     gap: 1.3rem;
-  }
-  .intro,
-  .split,
-  .walkthrough {
-    gap: 5%;
-  }
-  .git-demo {
-    gap: 1.25rem;
-  }
-  .agent-list a {
-    gap: 1rem;
-  }
-  .agent-list strong {
-    font-size: 1.04rem;
   }
 }
 @media (max-width: 960px) {
@@ -683,73 +250,8 @@
   #landing-nav .mobile-git {
     display: flex;
   }
-  .intro,
-  .split,
-  .walkthrough {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .intro {
-    gap: 1.3rem;
-    margin-bottom: 2.3rem;
-  }
-  .intro > p,
-  .body-copy {
-    max-width: 38rem;
-  }
   .landing h2 {
     font-size: clamp(2.36rem, 6.3vw, 3.35rem);
-  }
-  .walk-steps {
-    display: flex;
-    gap: 0.5rem;
-  }
-  .walk-steps button {
-    justify-content: center;
-    align-items: center;
-    padding: 0.6rem 0.2rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--edge);
-  }
-  .walk-steps button[aria-pressed="true"] {
-    border-color: var(--signal);
-    color: var(--signal);
-    background: var(--subtle);
-  }
-  .walk-steps button span span,
-  .walk-steps button > svg,
-  .walk-steps button::before {
-    display: none;
-  }
-  .walk-steps strong {
-    font-size: 1rem;
-  }
-  .landing #terminal {
-    position: static;
-  }
-  .compact-step {
-    display: block;
-    margin: 0 0 1.2rem;
-    min-height: 3.2em;
-    overflow-wrap: anywhere;
-  }
-  .walkthrough {
-    gap: 1.15rem;
-  }
-  .agent-list a {
-    grid-template-columns: 1fr auto auto;
-    gap: 0.75rem;
-  }
-  .agent-list p {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    max-width: none;
-  }
-  .landing-footer .lane {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .landing-footer .lane > div {
-    grid-column: 1 / -1;
   }
 }
 @media (max-width: 760px) {
@@ -768,90 +270,6 @@
   .landing-tools {
     gap: 0.55rem;
   }
-  .action.primary {
-    font-size: 0.92rem;
-    min-height: 2.75rem;
-  }
-  .landing .install-command {
-    font-size: clamp(0.75rem, 3.5vw, 0.9rem);
-    gap: 0.5rem;
-    min-height: 2.8rem;
-    padding-left: 0.72rem;
-  }
-  .chapter {
-    padding-block: 4rem;
-  }
-  .section-label {
-    margin-bottom: 1rem;
-  }
-  .body-copy,
-  .intro > p,
-  .landing dd,
-  .agent-list p,
-  .compact-step {
-    font-size: 0.96rem;
-  }
-  .walk-steps {
-    gap: 0.28rem;
-  }
-  .walk-steps strong {
-    font-size: clamp(0.72rem, 3.5vw, 0.95rem);
-  }
-  .shell header {
-    font-size: 0.9rem;
-    padding: 0.95rem;
-  }
-  .shell ol {
-    padding: 0.56rem 0;
-  }
-  .shell li {
-    padding: 0.6rem 0.46rem 0.6rem 0.76rem;
-  }
-  .shell li > button,
-  .shell li p {
-    font-size: 0.8rem;
-  }
-  .shell li > button {
-    gap: 0.46rem;
-  }
-  .shell li p {
-    padding-left: 0.92rem;
-  }
-  .shell-caption {
-    font-size: 0.78rem;
-  }
-  .git-tree button {
-    font-size: 0.8rem;
-    min-width: 8rem;
-  }
-  .git-records {
-    padding: 0 1rem;
-  }
-  .agent-list a {
-    padding: 1.3rem 0;
-    gap: 0.73rem;
-  }
-  .agent-list strong {
-    gap: 0.6rem;
-  }
-  .agent-list span {
-    font-size: 0.75rem;
-  }
-  .beta-install {
-    flex-direction: column;
-    align-items: start;
-  }
-  .landing .beta-install .install-command {
-    font-size: clamp(0.71rem, 3.2vw, 0.88rem);
-  }
-  .landing .setup-commands .install-command {
-    padding-left: 0;
-  }
-  .landing-footer .lane {
-    grid-template-columns: 1fr 1fr;
-    gap: 2rem 1rem;
-    padding-block: 2.5rem;
-  }
 }
 @media (max-width: 380px) {
   .landing-header .action svg {
@@ -860,33 +278,6 @@
   .landing-tools {
     gap: 0.25rem;
   }
-  .landing .install-command {
-    padding-left: 0.44rem;
-    gap: 0.32rem;
-    font-size: 0.72rem;
-  }
-  .landing .beta-install .install-command {
-    font-size: 0.65rem;
-  }
-  .agent-list strong {
-    font-size: 0.95rem;
-  }
-  .agent-list strong svg {
-    width: 21px;
-  }
-  .agent-list a {
-    gap: 0.44rem;
-  }
-  .landing-footer .lane {
-    grid-template-columns: 1fr;
-  }
-}
-
-.landing #privacy h2 span {
-  color: #bcbcc3;
-}
-.landing h2 span {
-  color: light-dark(#717278, #a3a5ab);
 }
 @keyframes line-grow {
   from {
@@ -894,40 +285,6 @@
   }
   to {
     transform: scaleX(1);
-  }
-}
-@keyframes peek {
-  from {
-    transform: translateY(52px) rotate(2deg);
-    clip-path: inset(0 0 85%);
-  }
-  to {
-    transform: none;
-    clip-path: inset(0);
-  }
-}
-@keyframes pane {
-  from {
-    transform: perspective(1000px) rotateX(14deg) translateY(40px);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes item-in {
-  from {
-    transform: translateX(8%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes terminal-print {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -941,244 +298,11 @@
     transform-origin: left;
     transform: scaleX(0);
   }
-  .shell li p {
-    animation: terminal-print 0.53s steps(28) both;
-  }
-  @supports (animation-timeline: view()) {
-    /* Tie each arrival to the element's actual scroll position so reversing
-      direction also reverses the illustration. The document scrolls normally. */
+
+  @supports (animation-timeline: scroll()) {
     .landing-header::after {
       animation: line-grow linear both;
       animation-timeline: scroll(root);
-    }
-    .landing h2 {
-      animation: peek linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 28%;
-    }
-    .walkthrough {
-      view-timeline: --steps;
-    }
-    .walkthrough .shell {
-      animation: pane linear both;
-      animation-timeline: --steps;
-      animation-range: entry 0% entry 76%;
-    }
-    .git-demo,
-    .landing dl > div,
-    .setup-commands .install-command,
-    .agent-list > a {
-      animation: item-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 27%;
-    }
-    .landing {
-      overflow-x: clip;
-    }
-  }
-}
-
-/* Reading progress follows the selected command, including keyboard and
-   touch selection where scroll-following is intentionally disabled. */
-.step-meter {
-  margin-bottom: 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  color: var(--signal);
-  font: normal 0.88rem var(--mono);
-}
-.step-meter > div {
-  flex: 1;
-  height: 2px;
-  background: var(--edge);
-}
-.step-meter > div > div {
-  height: 100%;
-  background: var(--brand-accent);
-  transform-origin: left;
-}
-.threads {
-  width: 100%;
-  margin-top: 1.5rem;
-  stroke: var(--brand-accent);
-  stroke-width: 0.85;
-  opacity: 0.85;
-}
-.landing-footer .signoff {
-  border-top: 1px solid var(--edge);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 640;
-  line-height: 1;
-  letter-spacing: -0.055em;
-  font-size: min(18.6vw, 16.7rem);
-  padding-block: 2rem 3.5rem;
-  gap: 0;
-  overflow: hidden;
-}
-.signoff span {
-  margin-left: -0.045em;
-}
-.signoff svg {
-  width: 0.8em;
-  stroke: var(--brand-accent);
-  stroke-width: 11;
-  overflow: visible;
-  margin-right: 0.05em;
-}
-.signoff rect {
-  transform-origin: center;
-  transform-box: fill-box;
-}
-@media (min-width: 961px) {
-  .walk-steps button {
-    padding-block: 2rem;
-  }
-  .walk-steps button:first-child::before {
-    top: 2.9rem;
-  }
-  .walk-steps button:last-child::before {
-    bottom: calc(100% - 2.9rem);
-  }
-  .walk-steps strong {
-    display: block;
-    font-size: clamp(1.5rem, 2.2vw, 2rem);
-    line-height: 1.2;
-    font-weight: 550;
-  }
-  .walk-steps button[aria-pressed="true"] strong {
-    color: var(--signal);
-  }
-  .landing #terminal {
-    top: max(7rem, 50vh - 14rem);
-  }
-}
-@media (max-width: 960px) {
-  .threads {
-    max-width: 28rem;
-  }
-  .git-records > div {
-    min-height: 7.25rem;
-  }
-  .landing-footer .signoff {
-    padding-block: 2rem;
-  }
-}
-@media (max-width: 600px) {
-  .git-records {
-    padding: 0;
-  }
-  .git-records > div {
-    padding: 1rem 0.4rem;
-    min-height: 9rem;
-  }
-  .git-records > div + div {
-    padding-left: 1rem;
-  }
-  .git-records p {
-    font-size: 0.91rem;
-  }
-  .git-records span {
-    font-size: 0.77rem;
-  }
-}
-@keyframes trace-branch {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes unspool {
-  from {
-    stroke-dashoffset: 1;
-    transform: scaleY(0.2);
-  }
-  to {
-    stroke-dashoffset: 0;
-    transform: scaleY(1);
-  }
-}
-@keyframes wordmark {
-  from {
-    transform: translateY(62%) skewY(5deg);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes join-mark {
-  from {
-    transform: translate(var(--offset), var(--offset)) rotate(-65deg);
-  }
-  to {
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .git-lines .selected-line {
-    stroke-dasharray: 1;
-    animation: trace-branch 0.7s ease-out both;
-  }
-  .step-meter > div > div {
-    transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
-  }
-  .step-meter span {
-    animation: cf-appear 0.32s both;
-  }
-  .walk-steps button > span {
-    transition: transform 0.4s;
-  }
-  .walk-steps strong {
-    transition: color 0.3s;
-  }
-  .agent-list strong .icon {
-    transition: transform 0.4s;
-  }
-  .agent-list a:hover strong .icon {
-    transform: rotate(-9deg) scale(1.14);
-  }
-  @media (min-width: 961px) {
-    .walk-steps button[aria-pressed="true"] > span {
-      transform: translateX(0.58rem);
-    }
-  }
-  @supports (animation-timeline: view()) {
-    .git-tree {
-      view-timeline: --tree;
-    }
-    .git-lines {
-      animation: line-grow linear both;
-      animation-timeline: --tree;
-      animation-range: entry 0% cover 32%;
-      transform-origin: right;
-    }
-    .threads {
-      stroke-dasharray: 1;
-      animation: unspool linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 32%;
-    }
-    .signoff {
-      view-timeline: --end;
-    }
-    .signoff rect {
-      --offset: 36px;
-    }
-    .signoff rect + rect {
-      --offset: -36px;
-    }
-    .signoff span,
-    .signoff rect {
-      animation: wordmark linear both;
-      animation-timeline: --end;
-      animation-range: entry 0% entry 98%;
-    }
-    .signoff rect {
-      animation-name: join-mark;
     }
   }
 }
