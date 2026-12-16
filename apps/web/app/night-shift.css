@@ -353,97 +353,196 @@
     right: 0;
   }
 }
+/* The title sits below the painted station sign. A localized scrim
+   keeps the windows and canopy visible around the copy. */
 #handoff {
-  display: flex;
   position: relative;
-  align-items: center;
-  justify-content: end;
-  min-height: 95svh;
-  padding: 6vw;
   isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(44vw, 42rem);
+  align-items: center;
+  gap: 4vw;
+  min-height: clamp(45rem, 84svh, 54rem);
+  padding: clamp(4rem, 5.4vw, 6.25rem) max(6.5vw, (100% - 98rem) / 2);
+  color: var(--text);
 }
 #handoff > img {
   object-fit: cover;
-  object-position: left center;
+  object-position: left 55%;
+  z-index: -2;
+  mask-image: linear-gradient(transparent, #000 10%);
+}
+#handoff::before {
+  position: absolute;
+  inset: 0;
   z-index: -1;
-  mask-image: linear-gradient(transparent, #000 12%);
+  content: "";
+  background:
+    linear-gradient(0deg, #071018 0%, transparent 15%),
+    radial-gradient(
+      ellipse 58% 57% at 18% 70%,
+      #030e1bee 0%,
+      #040e1ec2 43%,
+      transparent 84%
+    );
+}
+.handoff-intro {
+  align-self: end;
+  padding-top: clamp(16rem, 18vw, 20rem);
+  text-shadow: 0 2px 14px #010819b3;
+}
+.handoff-intro h2 {
+  font-size: clamp(3.15rem, 5.6vw, 6.65rem);
+  font-weight: 660;
+  line-height: 1.03;
+}
+.handoff-intro p {
+  max-width: 38ch;
+  margin: 1.4rem 0 1.75rem;
+  font-size: clamp(1.05rem, 1.38vw, 1.52rem);
+  line-height: 1.55;
+  color: #e1e9ee;
+  text-wrap: pretty;
+}
+.handoff-intro a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: clamp(1rem, 1.23vw, 1.22rem);
+  font-weight: 590;
+}
+.handoff-intro a svg {
+  box-sizing: content-box;
+  padding: 0.52rem;
+  color: #ff9572;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.handoff-intro a:hover {
+  color: #ffb08c;
 }
 .departures {
-  width: min(39vw, 39rem);
-  padding: clamp(1.6rem, 3vw, 4rem);
-  border-radius: 0.9rem;
-  background: linear-gradient(135deg, #202831fa, #090e14fa);
-  border: 2px solid #746859;
+  padding: clamp(1.6rem, 2.65vw, 3.2rem);
+  border-radius: 1rem;
+  background: linear-gradient(125deg, #1f2a35fa, #09111cf7 83%);
+  border: 2px solid #766955;
   box-shadow:
-    0 0 0 6px #12151b,
-    0 14px 24px #0009,
-    inset 0 0 0 5px #0c121a;
+    0 0 0 6px #101720,
+    0 16px 40px #020612a6,
+    inset 0 0 0 5px #0e1620;
   color: var(--text);
 }
 .board-heading,
-.transcript strong,
+.board-heading span,
+.handoff-stop strong,
 .examples {
   display: flex;
   align-items: center;
-  gap: 0.7em;
-}
-.board-heading,
-.transcript strong {
-  font: normal clamp(0.77rem, 1vw, 1.05rem) var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  gap: 0.72em;
 }
 .board-heading {
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid #48515a;
+  font: normal clamp(0.78rem, 1vw, 1.06rem) var(--mono);
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #495563;
+  padding-bottom: 1.4rem;
 }
 .board-heading::before {
   content: "";
-  background: #ff5836;
-  box-shadow: 0 0 10px #ff5836;
-  border-radius: 50%;
   width: 0.55rem;
   height: 0.55rem;
+  border-radius: 50%;
+  background: #ff5836;
+  box-shadow: 0 0 12px #ff5836;
 }
 .board-heading span,
 .examples .playback {
   margin-left: auto;
 }
 .board-heading span {
+  color: #c9d6e1;
   text-transform: none;
-  color: #cfdae7;
-}
-.departures h2 {
-  margin: 1.8rem 0;
-  line-height: 1;
+  letter-spacing: 0;
 }
 .transcript {
-  min-height: 14em;
-  font-size: clamp(1rem, 1.25vw, 1.3rem);
+  display: grid;
+  --stop-size: clamp(2.35rem, 3.1vw, 3.25rem);
+  --inset: calc(var(--stop-size) + 1.1rem);
+  font-size: clamp(1rem, 1.22vw, 1.32rem);
+  padding: 1.65em 0 1.4em;
 }
-.transcript strong {
-  color: #ffc483;
-  margin-bottom: 0.65rem;
+/* All examples share a grid cell. The longest one sets the height, so
+   switching examples never shifts the buttons or the page below them. */
+.handoff-example {
+  grid-area: 1 / 1;
 }
-.transcript p {
-  margin-bottom: 0.65em;
+.handoff-example[aria-hidden="true"] {
+  visibility: hidden;
 }
-.transcript p + strong {
-  margin-top: 1.6em;
+.handoff-stop {
+  position: relative;
 }
-.transcript p:last-child {
-  color: #c7d2dc;
+.handoff-stop:first-child {
+  padding-bottom: 2em;
+}
+.handoff-stop strong {
+  gap: calc(var(--inset) - var(--stop-size));
+  font-size: 1.15em;
+  font-weight: 615;
+  letter-spacing: -0.025em;
+}
+.handoff-stop strong span {
+  display: grid;
+  place-items: center;
+  width: var(--stop-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #5e6470;
+  background: #0c1623;
+}
+.handoff-stop p {
+  margin: 0.35em 0 0 var(--inset);
+  color: #e2e9ef;
+  line-height: 1.5;
+}
+.handoff-stop .handoff-reply {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-top: 0.68em;
+
+  color: #ffcf91;
+}
+.handoff-reply svg {
+  align-self: flex-start;
+  margin-top: 0.25em;
+}
+/* Both stops have the same icon diameter so the line meets their centers
+   even when a longer prompt wraps onto another line. */
+.handoff-stop:first-child::before,
+.handoff-stop:first-child::after {
+  position: absolute;
+  content: "";
+  left: calc(var(--stop-size) / 2);
+  top: var(--stop-size);
+  bottom: 0;
+  width: 1px;
+  background: #536372;
+}
+.handoff-stop:first-child::after {
+  background: linear-gradient(#ff7241, #ffb178);
+  box-shadow: 0 0 7px #ff6338;
+  transform-origin: top;
 }
 .examples {
-  border-top: 1px solid #48515a;
-  padding-top: 1.1rem;
-  margin-bottom: 1.3rem;
-  gap: 0.3rem;
+  gap: 0.35rem;
+  border-top: 1px solid #495563;
+  padding-top: 1.4rem;
 }
 .examples button:not(.playback) {
-  padding: 0.55em 0.72em;
-  border-radius: 0.35em;
-  font-size: clamp(0.82rem, 1vw, 1.1rem);
+  padding: 0.6em 0.82em;
+  border-radius: 0.4em;
+  font-size: clamp(0.84rem, 1.05vw, 1.1rem);
 }
 .examples [aria-pressed="true"] {
   background: var(--text);
@@ -452,16 +551,27 @@
 .examples [aria-pressed="false"]:hover {
   background: #ffffff1c;
 }
-.departures a {
-  color: #ff937d;
-  font-weight: 580;
-}
-@media (max-width: 960px) {
+@media (max-width: 1000px) {
   #handoff {
-    padding: 6vw 5vw;
+    padding-inline: 5vw;
+    min-height: 45rem;
+    grid-template-columns: minmax(0, 1fr) 47vw;
+    gap: 3vw;
+  }
+  .handoff-intro h2 {
+    font-size: 5.8vw;
   }
   .departures {
-    width: min(55vw, 28rem);
+    padding: 1.45rem;
+  }
+  .transcript {
+    --inset: calc(var(--stop-size) + 0.75rem);
+  }
+  .handoff-stop:first-child {
+    padding-bottom: 1.45em;
+  }
+  .examples button:not(.playback) {
+    padding: 0.6em;
   }
 }
 @media (max-aspect-ratio: 1 / 1) {
@@ -545,26 +655,79 @@
 }
 @media (max-width: 760px) {
   #handoff {
-    align-items: end;
-    padding: 52vw 5vw 10vw;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 2rem;
+    padding: 48vw 6vw 4rem;
   }
   #handoff > img {
-    max-height: 86vw;
-    mask-image: linear-gradient(transparent, black 12%, black 65%, transparent);
+    max-height: 100vw;
+    mask-image: linear-gradient(transparent, black 10%, black 48%, transparent);
+  }
+  #handoff::before {
+    background: linear-gradient(
+      transparent 31vw,
+      #071018ab 53vw,
+      #071018e6 79vw,
+      #071018 100vw
+    );
+  }
+  .handoff-intro {
+    padding-top: 0;
+  }
+  .handoff-intro h2 {
+    font-size: clamp(2.65rem, 11vw, 4rem);
+  }
+  .handoff-intro p {
+    margin: 1rem 0;
+    font-size: 1rem;
+    max-width: 45ch;
+  }
+  .handoff-intro a {
+    font-size: 0.95rem;
+  }
+  .handoff-intro a svg {
+    padding: 0.36rem;
   }
   .departures {
-    width: 100%;
-    padding: 5vw;
+    padding: clamp(1rem, 5vw, 1.8rem);
   }
   .board-heading {
-    font-size: 0.7rem;
+    font-size: clamp(0.65rem, 2.75vw, 0.8rem);
+    padding-bottom: 1rem;
   }
-  .examples button:not(.playback) {
-    font-size: clamp(0.72rem, 3.3vw, 0.95rem);
-    padding: 0.6em;
+  .board-heading span {
+    gap: 0.4em;
   }
   .transcript {
-    min-height: 15em;
+    padding: 1.24em 0;
+    font-size: 0.95rem;
+    --stop-size: 2rem;
+  }
+  .handoff-stop strong span .icon {
+    width: 19px;
+    height: 19px;
+  }
+  .examples {
+    padding-top: 1rem;
+    gap: 0.12rem;
+  }
+  .examples button:not(.playback) {
+    font-size: clamp(0.74rem, 3.3vw, 0.94rem);
+    padding: 0.78em 0.55em;
+  }
+}
+@media (max-width: 365px) {
+  .examples button:not(.playback) {
+    font-size: 0.7rem;
+    padding-inline: 0.46em;
+  }
+  .board-heading {
+    gap: 0.45em;
+    letter-spacing: 0.03em;
+  }
+  .board-heading span svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -582,8 +745,46 @@
   .sky .install-command {
     animation-delay: 0.38s;
   }
-  .transcript {
-    animation: cf-appear 0.45s both;
+  .handoff-intro[data-arrived] h2 {
+    animation: night-arrival 0.76s cubic-bezier(0.2, 0.75, 0.22, 1) backwards;
+  }
+  .handoff-intro[data-arrived] p {
+    animation: cf-appear 0.56s 0.15s backwards;
+  }
+  .handoff-intro[data-arrived] a {
+    animation: cf-appear 0.56s 0.25s backwards;
+  }
+  .departures[data-arrived]
+    .handoff-example[aria-hidden="false"]
+    .handoff-stop:first-child::after {
+    animation: pass-record 0.64s 0.13s ease-in-out backwards;
+  }
+  .departures[data-arrived]
+    .handoff-example[aria-hidden="false"]
+    .handoff-stop
+    p {
+    animation: cf-appear 0.42s backwards;
+  }
+  .departures[data-arrived]
+    .handoff-example[aria-hidden="false"]
+    .handoff-stop
+    + .handoff-stop
+    p {
+    animation-delay: 0.37s;
+  }
+  .departures[data-arrived]
+    .handoff-example[aria-hidden="false"]
+    .handoff-stop
+    .handoff-reply:last-child {
+    animation-delay: 0.56s;
+  }
+  @keyframes pass-record {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
   }
   .departures[data-arrived] {
     animation: night-arrival 0.78s cubic-bezier(0.19, 0.78, 0.23, 1) backwards;
