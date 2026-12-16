@@ -1,6 +1,12 @@
 "use client";
 
-import { GitBranch, Pause, Play } from "lucide-react";
+import {
+  ArrowDown,
+  CornerDownRight,
+  GitBranch,
+  Pause,
+  Play,
+} from "lucide-react";
 import { useInView } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -131,27 +137,59 @@ export function NightShift({ children }: { children: ReactNode }) {
       </section>
       <section id="handoff" aria-labelledby="demo-title">
         <Image src="/night-shift/station.webp" alt="" fill unoptimized />
-        <div className="departures">
-          <div className="board-heading">
-            Handoff received <span>feat/auth</span>
-          </div>
+        <div className="handoff-intro">
           <h2 id="demo-title">
             Same branch.
             <br />
             <em>New session.</em>
           </h2>
-          <div className="transcript" key={example.type}>
-            <strong>
-              <Icon name="claude" size={21} />
-              Claude Code
-            </strong>
-            <p>{example.prompt}</p>
-            <strong>
-              <Icon name="codex" size={21} />
-              Codex
-            </strong>
-            <p>{example.question}</p>
-            <p>{example.answer}</p>
+          <p>
+            Save context in Claude Code. Ask Codex to resume on the same Git
+            branch.
+          </p>
+          <a href="#workflow">
+            How it works <ArrowDown size={18} aria-hidden="true" />
+          </a>
+        </div>
+        <div className="departures">
+          <div className="board-heading">
+            Handoff received{" "}
+            <span>
+              <GitBranch size={16} aria-hidden="true" />
+              feat/auth
+            </span>
+          </div>
+          <div className="transcript">
+            {examples.map(({ type, prompt, question, answer }, i) => (
+              <div
+                className="handoff-example"
+                key={type}
+                aria-hidden={i !== index}
+              >
+                <div className="handoff-stop">
+                  <strong>
+                    <span>
+                      <Icon name="claude" size={23} />
+                    </span>
+                    Claude Code
+                  </strong>
+                  <p>{prompt}</p>
+                </div>
+                <div className="handoff-stop">
+                  <strong>
+                    <span>
+                      <Icon name="codex" size={23} />
+                    </span>
+                    Codex
+                  </strong>
+                  <p>{question}</p>
+                  <p className="handoff-reply">
+                    <CornerDownRight size={18} aria-hidden="true" />
+                    {answer}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
           {/* Announce manual choices without interrupting readers on every loop. */}
           <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -176,7 +214,6 @@ export function NightShift({ children }: { children: ReactNode }) {
             ))}
             {toggle}
           </div>
-          <a href="#workflow">How it works ↓</a>
         </div>
       </section>
     </div>

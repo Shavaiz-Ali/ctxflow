@@ -69,7 +69,7 @@ export function Header() {
       { rootMargin: "0px 0px -24px" },
     );
     const targets = document.querySelectorAll(
-      ".landing :is(.departures, .railway h2, .walk-steps, .ticket, .junction, .timetable, #privacy dl, .setup-commands, .landing-footer)",
+      ".landing :is(.handoff-intro, .departures, .railway h2, .walk-steps, .ticket, .junction, .timetable, #privacy dl, .setup-commands, .landing-footer)",
     );
     for (const target of targets) arrivals.observe(target);
     return () => arrivals.disconnect();
