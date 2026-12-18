@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  chmodSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -37,6 +38,7 @@ type JsonObject = Record<string, unknown>;
 type FileState = { path: string; contents: string | null; mode: number };
 type Edit = FileState & { next: string | null };
 type Plan = {
+  removing?: boolean;
   groups: Record<string, JsonObject>;
   hookExisted: boolean;
   mcpExisted: boolean;
@@ -206,37 +208,26 @@ function hookEdit(
           hooks[event] = updated;
         else delete hooks[event];
         changed = true;
-      } else if (!install && file.contents !== null) {
-        conflicts.push(`${event} hook was missing or edited`);
       }
       continue;
     }
-    const matching = groups.findIndex(
-      (candidate) =>
-        candidate &&
-        typeof candidate === "object" &&
-        Array.isArray(candidate.hooks) &&
-        candidate.hooks.some((item: unknown) =>
-          isDeepStrictEqual(item, expected),
-        ),
+    // A matcher or command edited by the user belongs to them. Never
+    // remove a whole group by matching just one command inside it.
+    const matching = groups.findIndex((candidate) =>
+      isDeepStrictEqual(candidate, group),
     );
     if (install && matching < 0) {
+      if (containsHookWorker(groups))
+        throw new Error(`Review the edited ${event} hook before reconnecting.`);
       hooks[event] = [...groups, group];
       changed = true;
     } else if (!install && matching >= 0) {
-      const updated = [...groups];
-      const key = groups[matching];
-      const commands = (key.hooks as unknown[]).filter(
-        (item) => !isDeepStrictEqual(item, expected),
-      );
-      if (isDeepStrictEqual(key, group)) updated.splice(matching, 1);
-      else updated[matching] = { ...key, hooks: commands };
+      const updated = groups.filter((_, index) => index !== matching);
       if (updated.length || plan.emptyGroups.includes(event))
         hooks[event] = updated;
       else delete hooks[event];
       changed = true;
-    } else if (!install && file.contents !== null)
-      conflicts.push(`${event} hook was missing or edited`);
+    }
   }
   if (Object.keys(hooks).length || plan.hookContainer) root.hooks = hooks;
   else delete root.hooks;
@@ -332,8 +323,10 @@ function mcpEdit(
   );
 }
 
-function apply(path: string, contents: string | null, mode: number) {
+function apply(previous: FileState, contents: string | null, mode: number) {
+  const { path } = previous;
   if (contents === null) {
+    verifyEdits([{ ...previous, next: contents }]);
     rmSync(path);
     return;
   }
@@ -341,10 +334,26 @@ function apply(path: string, contents: string | null, mode: number) {
   const temporary = join(dirname(path), `.ctxflow-${randomUUID()}.tmp`);
   try {
     writeFileSync(temporary, contents, { flag: "wx", mode });
+    if (process.platform !== "win32") chmodSync(temporary, mode);
+    verifyEdits([{ ...previous, next: contents }]);
     renameSync(temporary, path);
   } finally {
     rmSync(temporary, { force: true });
   }
+}
+
+function afterEdit(edit: Edit): Edit {
+  return {
+    ...edit,
+    contents: edit.next,
+    next: edit.contents,
+    mode:
+      edit.next === null
+        ? 0o600
+        : process.platform === "win32" && edit.contents === null
+          ? 0o666
+          : edit.mode,
+  };
 }
 
 function verifyEdits(edits: Edit[]) {
@@ -397,6 +406,10 @@ function planIntegration(
   let plan: Plan;
   if (old) {
     plan = JSON.parse(old.plan) as Plan;
+    if (install && plan.removing)
+      throw new Error(
+        `Finish ctxflow disconnect ${provider} before reconnecting.`,
+      );
     if (
       install &&
       !isDeepStrictEqual(plan.mcp, adapter.mcpEntry(config.contents))
@@ -502,6 +515,15 @@ function planIntegration(
     hookEdit(hookFile, adapter.hook.layout, plan, install, conflicts),
     mcpEdit(mcpFile, adapter, plan, install, conflicts),
   ];
+  // Missing commands are already removed on retry. Detect residual
+  // workers even if moved to another event or duplicated by the host.
+  const remaining = edits[0]?.next;
+  if (
+    !install &&
+    remaining &&
+    (remaining.includes(installId) || containsHookWorker(JSON.parse(remaining)))
+  )
+    conflicts.push("edited or duplicated hook remains");
   return {
     adapter,
     row: old ?? {
@@ -631,26 +653,36 @@ async function changeIntegrations(
     if (!(await confirmed(options.yes))) return false;
     const edits = plans.flatMap((plan) => plan.edits);
     verifyEdits(edits);
-    if (install) {
-      // Commit the reversible record first. A process interruption leaves
-      // a pending installation that a later connect or disconnect can repair.
-      store.transaction((tx) => {
-        for (const plan of plans) {
-          const current = tx.hooks
-            .installations(project.id, project.workingPath)
-            .find((row) => row.provider === plan.row.provider);
-          if (current && current.id !== plan.row.id)
-            throw new Error(
-              "Integration changed after preview. Run connect again.",
-            );
-          if (!current) tx.hooks.addInstallation(plan.row);
+    // Commit a disabled record before touching provider files. A process
+    // exit cannot roll it back along with the subsequent file transaction.
+    store.transaction((tx) => {
+      for (const { row } of plans) {
+        const current = tx.hooks
+          .installations(project.id, project.workingPath)
+          .find((item) => item.provider === row.provider);
+        const previous = recorded.find(
+          (item) => item.provider === row.provider,
+        );
+        if (!isDeepStrictEqual(current, previous))
+          throw new Error(
+            "Integration changed after preview. Run the command again.",
+          );
+        if (!current) tx.hooks.addInstallation(row);
+        else {
+          if (!install)
+            row.plan = JSON.stringify({
+              ...JSON.parse(row.plan),
+              removing: true,
+            });
+          row.ready = 0;
+          tx.hooks.pendingInstallation(row);
         }
-      });
-    }
+      }
+    });
     store.transaction((tx) => {
       const written: Edit[] = [];
-      for (const plan of plans) {
-        if (!tx.hooks.installation(plan.row.id))
+      for (const { row } of plans) {
+        if (!isDeepStrictEqual(tx.hooks.installation(row.id), row))
           throw new Error(
             "Integration changed after preview. Run the command again.",
           );
@@ -658,24 +690,37 @@ async function changeIntegrations(
       verifyEdits(edits);
       try {
         for (const edit of changes) {
-          apply(edit.path, edit.next, edit.mode);
+          apply(edit, edit.next, edit.mode);
           written.push(edit);
         }
+        verifyEdits(edits.map(afterEdit));
         for (const plan of plans) {
           if (install) tx.hooks.readyInstallation(plan.row.id);
-          else tx.hooks.removeInstallation(plan.row.id);
+          else if (!plan.conflicts.length)
+            tx.hooks.removeInstallation(plan.row.id);
         }
       } catch {
+        let unresolved = false;
         for (const edit of written.reverse()) {
-          // Preserve any external edit that arrived during rollback.
-          if (readFile(edit.path).contents === edit.next)
-            apply(edit.path, edit.contents, edit.mode);
+          // Only undo bytes and permissions we still own.
+          try {
+            apply(afterEdit(edit), edit.contents, edit.mode);
+          } catch {
+            unresolved = true;
+          }
         }
         throw new Error(
-          "Could not finish updating agent configuration. Review it and run the command again.",
+          unresolved
+            ? "Incomplete rollback. Review external changes and pending integrations before retrying."
+            : "Could not finish updating agent configuration. Review pending integrations and retry.",
         );
       }
     });
+    const partial = plans.filter((plan) => plan.conflicts.length);
+    if (partial.length)
+      throw new Error(
+        `Partial cleanup for ${partial.map((plan) => plan.row.provider).join(", ")}. Managed hooks disabled. Review the preserved entries, remove or restore them manually, then retry disconnect.`,
+      );
     console.log(
       install
         ? "Agent configuration installed. Use ctxflow capture enable to opt in."
@@ -737,6 +782,8 @@ export function integrationState({
       const row = recorded.find(
         (item) => item.provider === adapter.provider.id,
       );
+      const removing =
+        !!row && !row.ready && !!(JSON.parse(row.plan) as Plan).removing;
       let status = row ? (row.ready ? "connected" : "pending") : "disconnected";
       if (row?.ready) {
         try {
@@ -764,6 +811,13 @@ export function integrationState({
         // The persisted status describes managed files. An MCP round trip
         // through the provider is outside the scope of these local checks.
         status,
+        ...(removing
+          ? { cause: "cleanup_pending" }
+          : status === "pending"
+            ? { cause: "install_pending" }
+            : status === "changed"
+              ? { cause: "configuration_changed" }
+              : {}),
         verificationLevel:
           status === "connected" && host.configuration === "configured" ? 1 : 0,
         hostConnection: "unverified" as const,
@@ -787,7 +841,7 @@ function configurationSummary(
   row: ReturnType<typeof integrationState>["providers"][number],
 ) {
   const hooks = row.status === "connected" ? "configured" : row.status;
-  return `hooks ${hooks} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh}`;
+  return `hooks ${hooks}${row.cause === "cleanup_pending" ? " (partial cleanup, retry disconnect)" : ""} | MCP configuration ${row.host.configuration} | host connection ${row.hostConnection} | automatic refresh ${row.automaticRefresh}`;
 }
 
 export function registerIntegrationCommands(program: Command) {

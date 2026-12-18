@@ -70,6 +70,11 @@ export function hookRepositories(db: Database) {
         "INSERT INTO managed_agent_hooks (id,project_id,worktree_path,provider,plan) VALUES (@id,@projectId,@worktree,@provider,@plan)",
       ).run(record);
     },
+    pendingInstallation(record: ManagedIntegration) {
+      db.prepare(
+        "UPDATE managed_agent_hooks SET ready = 0, plan = ? WHERE id = ?",
+      ).run(record.plan, record.id);
+    },
     readyInstallation(id: string) {
       db.prepare("UPDATE managed_agent_hooks SET ready = 1 WHERE id = ?").run(
         id,
