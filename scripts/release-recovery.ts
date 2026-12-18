@@ -27,6 +27,52 @@ export class Conflict extends Error {}
 export function requireMatch(value: unknown, detail: string): asserts value {
   if (!value) throw new Conflict("Blocked: " + detail);
 }
+// The protected job has no workspace dependencies. Accept only the stable
+// and beta.N SemVer forms supported by this workflow, failing closed for
+// any other channel value. BigInt keeps numeric identifiers exact.
+function releaseParts(version: string) {
+  const parts =
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.(0|[1-9]\d*))?$/.exec(
+      version,
+    );
+  requireMatch(parts, "unsupported release version");
+  return parts.slice(1);
+}
+
+function compareVersions(left: string, right: string) {
+  const a = releaseParts(left);
+  const b = releaseParts(right);
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i],
+      y = b[i];
+    if (x === y) continue;
+    // A stable release outranks every prerelease of the same core.
+    if (x === undefined) return 1;
+    if (y === undefined) return -1;
+    return BigInt(x) < BigInt(y) ? -1 : 1;
+  }
+  return 0;
+}
+
+export function channelVisibility(
+  version: string,
+  tagged: string | undefined,
+  state: "absent" | "verified",
+): Visibility {
+  if (tagged === undefined) {
+    releaseParts(version);
+    return state === "absent" ? "absent" : "pending";
+  }
+  const order = compareVersions(tagged, version);
+  if (state === "absent") {
+    requireMatch(order < 0, "would overwrite or move channel backwards");
+    return "absent";
+  }
+  // A signed older version may finish missing GitHub work. An older
+  // channel after acceptance means registry propagation is still pending.
+  return order >= 0 ? "verified" : "pending";
+}
+
 export function missingAssets(candidate: Candidate, release: Release) {
   requireMatch(
     release.tag_name === candidate.tag &&

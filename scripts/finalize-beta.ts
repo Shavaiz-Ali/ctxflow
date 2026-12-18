@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import {
+  channelVisibility,
   confirmsAbsence,
   finish,
   type Release,
@@ -116,14 +117,7 @@ async function registryState(): Promise<Visibility> {
       confirmsAbsence(exact.status, await exact.json(), version) &&
       tagged !== version
     ) {
-      // Never submit a lower version to an occupied channel.
-      if (tagged)
-        requireMatch(
-          new Intl.Collator("en", { numeric: true }).compare(tagged, version) <
-            0,
-          "would move channel backwards",
-        );
-      return "absent";
+      return channelVisibility(version, tagged, "absent");
     }
     return "pending";
   }
@@ -184,13 +178,7 @@ async function registryState(): Promise<Visibility> {
       ),
     "npm provenance",
   );
-  if (tagged === version) return "verified";
-  // A verified older release can finish its GitHub work without retagging.
-  return tagged &&
-    pack.versions[tagged] &&
-    new Intl.Collator("en", { numeric: true }).compare(tagged, version) > 0
-    ? "verified"
-    : "pending";
+  return channelVisibility(version, tagged, "verified");
 }
 
 await finish(
