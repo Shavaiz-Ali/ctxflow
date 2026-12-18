@@ -1,16 +1,15 @@
-import { chmodSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensurePrivateDirectory, verifyPrivateMode } from "@ctxflow/core";
+import { ensurePrivateDirectory } from "@ctxflow/core";
 import Database from "better-sqlite3";
+import { verifyDatabaseFiles } from "./src/database-files.ts";
 import { migrate, readVersion, schemaVersion } from "./src/migrations.ts";
 
 function openSnapshot(directory: string) {
   ensurePrivateDirectory(directory);
   const file = join(directory, "context.sqlite");
-  const info = lstatSync(file);
-  if (!info.isFile()) throw new Error("Expected a regular database file.");
-  verifyPrivateMode(info, 0o177);
+  verifyDatabaseFiles(file);
   const db = new Database(file, { readonly: true, fileMustExist: true });
   try {
     db.exec("PRAGMA trusted_schema=OFF");

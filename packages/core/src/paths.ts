@@ -52,8 +52,11 @@ export function verifyPrivateMode(
 ): void {
   if (process.platform === "win32") return;
   if (info.uid !== process.getuid?.() || (info.mode & forbidden) !== 0) {
-    throw new Error(
-      "Restrict CtxFlow directory and file permissions to your user (0700 and 0600).",
+    throw Object.assign(
+      new Error(
+        "Restrict CtxFlow directory and file permissions to your user (0700 and 0600).",
+      ),
+      { code: "EACCES" },
     );
   }
 }

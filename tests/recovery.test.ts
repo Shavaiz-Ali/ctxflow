@@ -1,6 +1,16 @@
-import { execFile, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import {
@@ -12,6 +22,171 @@ import { openStorage, storageCause } from "@ctxflow/storage";
 import { expect, it } from "vitest";
 import { backup, validateBackup } from "../packages/storage/backup.ts";
 import { cliPath, fixture } from "./fixture.js";
+
+function checkDoctor(
+  f: ReturnType<typeof fixture>,
+  issue: string,
+  registered: boolean,
+) {
+  for (const mode of [[], ["--json"], ["--report"]]) {
+    const result = spawnSync(process.execPath, [cliPath, "doctor", ...mode], {
+      cwd: f.project,
+      env: f.env,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15000,
+    });
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toContain(issue);
+    if (mode.length) {
+      const report = JSON.parse(result.stdout);
+      expect(report).toMatchObject({
+        formatVersion: 1,
+        ok: false,
+        project: { registered },
+      });
+      expect(report.issues).toContainEqual(
+        expect.objectContaining({ code: issue }),
+      );
+      expect(result.stdout + result.stderr).not.toContain(basename(f.base));
+      if (issue === "directory_unavailable")
+        expect(report.dataDirectory).toBe("unavailable");
+      else expect(report.database.cause).toBe(issue);
+    } else {
+      expect(result.stdout).toContain(
+        registered
+          ? "[OK] Project registration"
+          : "[FAIL] Project registration",
+      );
+      if (issue === "directory_unavailable")
+        expect(result.stdout).toContain("[FAIL] Data directory permissions");
+    }
+  }
+}
+
+it.runIf(process.platform === "win32")(
+  "checks actual child creation against the Windows data directory ACL",
+  () => {
+    const f = fixture();
+    try {
+      initializeProject(f.project, f.data);
+      const sid = execFileSync("whoami.exe", ["/user", "/fo", "csv", "/nh"], {
+        encoding: "utf8",
+        windowsHide: true,
+      }).match(/S-1-[0-9-]+/)?.[0];
+      if (!sid) throw new Error("Fixture SID unavailable");
+      const acl = (...args: string[]) =>
+        execFileSync("icacls.exe", [f.data, ...args], { windowsHide: true });
+      // Deny AddSubdirectory on this disposable directory only. Keep reads,
+      // SQLite sidecar access and the ability to restore the ACL intact.
+      try {
+        acl("/deny", "*" + sid + ":(AD)");
+        accessSync(f.data, constants.W_OK);
+        expect(() => mkdirSync(join(f.data, "denied"))).toThrow();
+        checkDoctor(f, "directory_unavailable", true);
+      } finally {
+        acl("/remove:d", "*" + sid);
+      }
+      const healthy = spawnSync(
+        process.execPath,
+        [cliPath, "doctor", "--report"],
+        {
+          cwd: f.project,
+          env: f.env,
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 15000,
+        },
+      );
+      expect(healthy.status, healthy.stderr).toBe(0);
+      expect(JSON.parse(healthy.stdout).dataDirectory).toBe("accessible");
+      expect(
+        readdirSync(f.data).filter((name) =>
+          name.startsWith(".ctxflow-doctor-"),
+        ),
+      ).toEqual([]);
+    } finally {
+      f.clean();
+    }
+  },
+  65000,
+);
+
+it("keeps registration visible while a readable database is write protected", () => {
+  const f = fixture();
+  const file = join(f.data, "context.sqlite");
+  try {
+    initializeProject(f.project, f.data);
+    const project = resolveProject(f.project, f.data);
+    chmodSync(file, 0o400);
+    try {
+      expect(projectStatus(project, f.data)).toMatchObject({
+        registered: true,
+        database: { state: "unavailable", cause: "access_denied" },
+      });
+      checkDoctor(f, "access_denied", true);
+    } finally {
+      chmodSync(file, 0o600);
+    }
+  } finally {
+    f.clean();
+  }
+}, 50000);
+
+it.runIf(process.platform !== "win32")(
+  "classifies unsafe Unix database permissions by code",
+  () => {
+    const f = fixture();
+    try {
+      initializeProject(f.project, f.data);
+      chmodSync(join(f.data, "context.sqlite"), 0o644);
+      expect(() => openStorage(f.data, "read")).toThrow(
+        expect.objectContaining({ code: "EACCES" }),
+      );
+      checkDoctor(f, "access_denied", false);
+    } finally {
+      f.clean();
+    }
+  },
+  50000,
+);
+
+it.each(["-wal", "-shm", "-journal"])(
+  "rejects an unsafe %s before either backup operation opens the source",
+  async (suffix) => {
+    const f = fixture();
+    try {
+      openStorage(f.data).close();
+      const file = join(f.data, "context.sqlite");
+      const sidecar = file + suffix;
+      const out = join(f.base, "copy");
+      const before = readFileSync(file);
+      mkdirSync(sidecar);
+      expect(() => validateBackup(f.data)).toThrow(
+        /regular CtxFlow database file/,
+      );
+      await expect(backup(f.data, out)).rejects.toThrow(
+        /regular CtxFlow database file/,
+      );
+      rmdirSync(sidecar);
+      if (process.platform !== "win32") {
+        writeFileSync(sidecar, "private-marker");
+        chmodSync(sidecar, 0o644);
+        expect(() => validateBackup(f.data)).toThrow(
+          expect.objectContaining({ code: "EACCES" }),
+        );
+        await expect(backup(f.data, out)).rejects.toMatchObject({
+          code: "EACCES",
+        });
+        expect(readFileSync(sidecar, "utf8")).toBe("private-marker");
+      }
+      expect(existsSync(out)).toBe(false);
+      expect(readFileSync(file)).toEqual(before);
+    } finally {
+      f.clean();
+    }
+  },
+);
 
 it("distinguishes missing, migration, future, busy, read-only and corrupt without repair", () => {
   const f = fixture();

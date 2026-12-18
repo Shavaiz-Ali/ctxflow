@@ -18,11 +18,11 @@ import {
   snapshotSchema,
   statIfPresent,
   type ValidatedContextFilters,
-  verifyPrivateMode,
 } from "@ctxflow/core";
 import Database from "better-sqlite3";
 import { and, desc, eq, gt, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { verifyDatabaseFiles } from "./database-files.js";
 import { gitRepositories } from "./git.js";
 import { hookRepositories } from "./hooks.js";
 import { liveRepositories } from "./live.js";
@@ -126,16 +126,6 @@ function openPrivateFile(filename: string): void {
   }
 }
 
-function verifyDatabaseFile(path: string, required: boolean): void {
-  const info = statIfPresent(path);
-  if (!info && !required) return;
-  if (!info?.isFile())
-    throw new Error(
-      "Expected a regular CtxFlow database file. Run ctxflow init to create it.",
-    );
-  verifyPrivateMode(info, 0o177);
-}
-
 function enableWal(connection: InstanceType<typeof Database>) {
   const until = performance.now() + 1800;
   const wait = new Int32Array(new SharedArrayBuffer(4));
@@ -186,9 +176,7 @@ export function openStorage(
   const filename = databaseFile(directory);
   // Create the file with private permissions before SQLite can open it.
   if (mode === "write") openPrivateFile(filename);
-  verifyDatabaseFile(filename, true);
-  for (const suffix of ["-wal", "-shm", "-journal"])
-    verifyDatabaseFile(filename + suffix, false);
+  verifyDatabaseFiles(filename);
 
   const sqlite = new Database(filename, {
     readonly: readOnly,

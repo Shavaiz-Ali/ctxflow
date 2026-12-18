@@ -1,4 +1,5 @@
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, mkdtempSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   liveSessionList,
   projectStatus,
@@ -34,7 +35,7 @@ const advice = {
   schema_newer: "Use a compatible newer CLI. Do not reset the database.",
   busy: "Wait for other writers to finish and retry.",
   access_denied:
-    "Check ownership and write permissions on the effective data directory and database.",
+    "Check ownership and private read/write permissions on the data directory, database and SQLite sidecars.",
   integrity_failure:
     "Preserve the database and validate a known-good backup in a separate directory.",
   addon_unavailable:
@@ -73,6 +74,10 @@ export async function diagnosticReport(version: string) {
   const privateDirectory = succeeds(() => {
     ensurePrivateDirectory(directory);
     accessSync(directory, constants.R_OK | constants.W_OK | constants.X_OK);
+    // Windows access checks can succeed despite a deny ACL. Only remove
+    // the specific empty child we created. Either operation can fail.
+    const child = mkdtempSync(join(directory, ".ctxflow-doctor-"));
+    rmdirSync(child);
   });
   const ipc =
     privateDirectory &&

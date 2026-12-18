@@ -248,19 +248,23 @@ export function projectStatus(
     const file = databaseFile(dataDirectory);
     const info = statIfPresent(file);
     if (info) {
-      if (!(info.mode & 0o222))
-        throw Object.assign(new Error("Read-only database"), {
-          code: "EACCES",
+      // Registration is a fact we can still read when writes are denied.
+      // Keep the write-readiness verdict separate from that lookup.
+      try {
+        withProjectStorage(dataDirectory, (store) => {
+          status.database = {
+            state: "healthy",
+            schemaVersion: store.health().schemaVersion,
+          };
+          status.registered =
+            store.projects.get(project.id)?.rootPath === project.rootPath;
         });
-      accessSync(file, constants.W_OK | constants.R_OK);
-      withProjectStorage(dataDirectory, (store) => {
-        status.database = {
-          state: "healthy",
-          schemaVersion: store.health().schemaVersion,
-        };
-        status.registered =
-          store.projects.get(project.id)?.rootPath === project.rootPath;
-      });
+      } catch (error) {
+        status.database = { state: "unavailable", cause: storageCause(error) };
+      }
+      if (!(info.mode & 0o222))
+        status.database = { state: "unavailable", cause: "access_denied" };
+      else accessSync(file, constants.W_OK | constants.R_OK);
     }
   } catch (error) {
     status.database = { state: "unavailable", cause: storageCause(error) };
