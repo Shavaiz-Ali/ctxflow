@@ -37,7 +37,21 @@ it("distinguishes missing, migration, future, busy, read-only and corrupt withou
       );
       expect(readFileSync(file)).toEqual(before);
       db.exec("BEGIN EXCLUSIVE");
-      expect(cause()).toBe("busy");
+      // POSIX record locks are process-scoped. Two SQLite implementations
+      // in the same process can see through one another's exclusive locks.
+      const locked = spawnSync(
+        process.execPath,
+        [cliPath, "doctor", "--report"],
+        {
+          cwd: f.project,
+          env: f.env,
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 15000,
+        },
+      );
+      expect(locked.status, locked.stderr).toBe(1);
+      expect(JSON.parse(locked.stdout).database.cause).toBe("busy");
       db.exec("ROLLBACK");
     } finally {
       db.close();
