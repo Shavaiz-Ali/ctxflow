@@ -3,7 +3,9 @@ set -euo pipefail
 
 verify="$PWD/scripts/verify-release-archive.sh"
 # Exercise the validator and pin the workflow's actual npm argument.
-grep -Eq '^[[:space:]]*npm publish "\./prepared/\$archive"[[:space:]]' .github/workflows/release.yml
+grep -Fq 'node scripts/finalize-beta.ts' .github/workflows/release.yml
+grep -Fq '"./prepared/"' scripts/finalize-beta.ts
+grep -Eq '"publish",[[:space:]]*$|"publish",[[:space:]]*archive' scripts/finalize-beta.ts
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 cd "$fixture"

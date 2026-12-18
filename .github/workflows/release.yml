@@ -10,6 +10,14 @@ on:
         description: Successful CI run with verified native provenance
         required: true
         type: string
+      approved_sha256:
+        description: SHA-256 of the approved universal dry-run archive (required to publish)
+        required: false
+        type: string
+      finalize_only:
+        description: Verify npm and finish GitHub only. Reruns always use this mode.
+        default: true
+        type: boolean
       publish:
         description: Publish npm and GitHub beta after protected environment approval
         default: false
@@ -62,12 +70,7 @@ jobs:
             test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
             test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           fi
-          # Registry availability is independent of authenticated scope ownership.
-          if reply=$(npm view "@getctxflow/cli@$version" version --json --registry https://registry.npmjs.org); then
-            [[ -z "$reply" ]] || { echo "This npm version already exists." >&2; exit 1; }
-          else
-            jq -e '.error.code == "E404"' <<<"$reply" >/dev/null
-          fi
+          # Registry state is reconciled only in the protected job.
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN")
           jq -e --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" '
             .status == "completed" and .conclusion == "success" and
@@ -153,22 +156,12 @@ jobs:
           $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($checksum -cne "$digest  getctxflow-cli-$env:VERSION.tgz") { throw 'Unexpected release archive checksum' }
           $prefix = Join-Path $env:RUNNER_TEMP 'ctxflow beta install'
-          $upgrade = Join-Path $env:RUNNER_TEMP 'ctxflow upgrade fixture'
-          npm install --global --prefix $prefix --ignore-scripts --no-audit --no-fund '@getctxflow/cli@0.1.0'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/packed-upgrade.ts seed $prefix $upgrade $env:VERSION
+          ./tests/packed-lifecycle.ps1 -Archive $archive -Version $env:VERSION
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm install --global --prefix $prefix --ignore-scripts --no-audit --no-fund $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tests/packed-upgrade.ts verify $prefix $upgrade $env:VERSION
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/packed-install.ts $prefix --native
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          npm uninstall --global --prefix $prefix --ignore-scripts --no-audit --no-fund '@getctxflow/cli'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $shim = if ($IsWindows) { Join-Path $prefix 'ctxflow.cmd' } else { Join-Path $prefix 'bin/ctxflow' }
-          if (Test-Path -LiteralPath $shim) { throw 'The installed command survived npm uninstall' }
-          node tests/packed-upgrade.ts uninstalled $prefix $upgrade $env:VERSION
 
   publish:
     needs: [prepare, verify-candidate]
@@ -178,6 +171,11 @@ jobs:
       github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     environment: npm-beta
+    # Serialize the registry preflight and all writes across versions.
+    # Preparation and installation checks can still run concurrently.
+    concurrency:
+      group: getctxflow-cli-publication
+      cancel-in-progress: false
     permissions:
       contents: write
       id-token: write
@@ -196,6 +194,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
+          APPROVED_SHA256: ${{ inputs.approved_sha256 }}
+          FINALIZE_ONLY: ${{ inputs.finalize_only }}
           DIST_TAG: ${{ needs.prepare.outputs.dist_tag }}
         shell: bash
         run: |
@@ -208,16 +208,4 @@ jobs:
           title=$(sed -n '1s/^# //p' docs/beta-release-notes.md)
           [[ "$title" == "CtxFlow $RELEASE_TAG — "* ]]
           bash scripts/verify-release-archive.sh "./prepared/$archive"
-          npm publish "./prepared/$archive" --ignore-scripts --registry https://registry.npmjs.org --access public --tag "$DIST_TAG" --provenance
-          integrity="sha512-$(openssl dgst -sha512 -binary "prepared/$archive" | openssl base64 -A)"
-          for attempt in {1..8}; do
-            published=$(npm view "@getctxflow/cli@$version" dist.integrity --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
-            tagged=$(npm view @getctxflow/cli "dist-tags.$DIST_TAG" --json --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)
-            if [[ "$published" == "\"$integrity\"" && "$tagged" == "\"$version\"" ]]; then break; fi
-            sleep 5
-          done
-          test "$published" = "\"$integrity\""
-          test "$tagged" = "\"$version\""
-          gh release create "$RELEASE_TAG" "prepared/$archive" prepared/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "$title" \
-            --notes-file docs/beta-release-notes.md
+          node scripts/finalize-beta.ts

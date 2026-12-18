@@ -53,3 +53,15 @@ Open another connected agent in the same checkout and branch. Ask it to call `ct
 - [Understand capture and delivery](/docs/how-it-works)
 - [Choose an integration](/docs/integrations)
 - [Diagnose a failed connection](/docs/troubleshooting/connections)
+
+## Upgrade or remove the CLI
+
+Review `ctxflow status` and `ctxflow integrations` and make a [validated backup](/docs/reference/local-storage). Setup registers the checkout before you confirm file edits. A same-prefix update keeps the local database. If the Node or package path changes, disconnect and reconnect managed entries and restart your agents.
+
+Close host sessions. Optionally run `ctxflow capture disable` once per project, which also affects linked worktrees. Before uninstalling, run `ctxflow disconnect --all` in **each intended worktree**. Review preserved edits. Remove manually configured MCP entries, including T3 Code exports, in their hosts. Inspect `ctxflow sync status` before stopping the shared daemon with `ctxflow daemon stop`.
+
+```sh
+npm uninstall -g @getctxflow/cli
+```
+
+SQLite, project registration and residual provider files survive. If you already uninstalled, reinstall the intended version, use the same data directory and inspect each worktree before reconnecting. Run `ctxflow setup`, review host permissions and start a fresh session.

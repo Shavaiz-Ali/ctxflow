@@ -215,7 +215,7 @@ try {
 
   // Each runtime starts from the same populated database. Use the actual
   // installed command to stop it so packaging also covers the control path.
-  async function cycle(native: boolean, flags: string[]) {
+  async function cycle(native: boolean, flags: string[], invalid = false) {
     const child = spawn(process.execPath, [bin, "daemon", "start", ...flags], {
       cwd: project,
       env,
@@ -237,8 +237,36 @@ try {
         await setTimeout(100);
       }
       check(ready, "The installed daemon did not respond.");
+      const doctor = spawnSync(process.execPath, [bin, "doctor"], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+        timeout: 20000,
+        windowsHide: true,
+      });
       check(
-        cli("doctor").includes(
+        doctor.status === (invalid ? 1 : 0),
+        "Incorrect human doctor verdict",
+      );
+      if (invalid) {
+        for (const mode of ["--json", "--report"]) {
+          const report = spawnSync(process.execPath, [bin, "doctor", mode], {
+            cwd: project,
+            env,
+            encoding: "utf8",
+            timeout: 20000,
+            windowsHide: true,
+          });
+          check(
+            report.status === 1 &&
+              JSON.parse(report.stdout).packagedNative === "invalid" &&
+              report.stdout.includes("native_invalid"),
+            "Invalid native metadata was not diagnosed",
+          );
+        }
+      }
+      check(
+        doctor.stdout.includes(
           native ? "Daemon — Rust" : "Daemon — Node compatibility",
         ),
         "Diagnostics did not report the running daemon.",
@@ -319,7 +347,7 @@ try {
       );
       // A corrupted native package must fail closed. Explicit rollback still
       // opens the same database with the Node daemon.
-      await cycle(false, ["--node"]);
+      await cycle(false, ["--node"], true);
     } finally {
       writeFileSync(manifest, original);
     }

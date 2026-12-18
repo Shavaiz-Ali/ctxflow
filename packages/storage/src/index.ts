@@ -18,11 +18,11 @@ import {
   snapshotSchema,
   statIfPresent,
   type ValidatedContextFilters,
-  verifyPrivateMode,
 } from "@ctxflow/core";
 import Database from "better-sqlite3";
 import { and, desc, eq, gt, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { verifyDatabaseFiles } from "./database-files.js";
 import { gitRepositories } from "./git.js";
 import { hookRepositories } from "./hooks.js";
 import { liveRepositories } from "./live.js";
@@ -126,16 +126,6 @@ function openPrivateFile(filename: string): void {
   }
 }
 
-function verifyDatabaseFile(path: string, required: boolean): void {
-  const info = statIfPresent(path);
-  if (!info && !required) return;
-  if (!info?.isFile())
-    throw new Error(
-      "Expected a regular CtxFlow database file. Run ctxflow init to create it.",
-    );
-  verifyPrivateMode(info, 0o177);
-}
-
 function enableWal(connection: InstanceType<typeof Database>) {
   const until = performance.now() + 1800;
   const wait = new Int32Array(new SharedArrayBuffer(4));
@@ -157,6 +147,24 @@ function enableWal(connection: InstanceType<typeof Database>) {
   }
 }
 
+export function storageCause(error: unknown) {
+  const code =
+    error instanceof Error && "code" in error ? error.code : undefined;
+  // Use driver codes only. Exception messages can contain SQL, paths or data.
+  if (typeof code === "string") {
+    if (/^SQLITE_(BUSY|LOCKED)(_|$)/.test(code)) return "busy";
+    if (/^SQLITE_(CORRUPT|NOTADB)(_|$)/.test(code)) return "integrity_failure";
+    if (
+      /^SQLITE_(READONLY|PERM|AUTH)(_|$)/.test(code) ||
+      ["EPERM", "EACCES", "EROFS"].includes(code)
+    )
+      return "access_denied";
+    if (code === "ERR_DLOPEN_FAILED") return "addon_unavailable";
+    if (code === "migration_needed" || code === "schema_newer") return code;
+  }
+  return "unavailable";
+}
+
 export function openStorage(
   directory: string,
   mode: "read" | "write" | "existing" = "write",
@@ -168,9 +176,7 @@ export function openStorage(
   const filename = databaseFile(directory);
   // Create the file with private permissions before SQLite can open it.
   if (mode === "write") openPrivateFile(filename);
-  verifyDatabaseFile(filename, true);
-  for (const suffix of ["-wal", "-shm", "-journal"])
-    verifyDatabaseFile(filename + suffix, false);
+  verifyDatabaseFiles(filename);
 
   const sqlite = new Database(filename, {
     readonly: readOnly,
@@ -181,16 +187,26 @@ export function openStorage(
     timing?.("sqliteConnection", performance.now() - opening);
     const checking = performance.now();
     sqlite.exec("PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF");
+    // WAL is a persistent file change. Refuse newer writers' schemas
+    // before touching journal mode, and still recheck under the migration lock.
+    if (readVersion(sqlite) > schemaVersion)
+      throw Object.assign(
+        new Error("This database requires a newer CtxFlow version."),
+        { code: "schema_newer" },
+      );
     if (mode === "write") {
       enableWal(sqlite);
       if (readVersion(sqlite) !== schemaVersion) migrate(sqlite);
     }
     const version = readVersion(sqlite);
     if (version !== schemaVersion) {
-      throw new Error(
-        version > schemaVersion
-          ? "Upgrade CtxFlow to open this database."
-          : "Run ctxflow init to migrate the database.",
+      throw Object.assign(
+        new Error(
+          version > schemaVersion
+            ? "Upgrade CtxFlow to open this database."
+            : "Run ctxflow init to migrate the database.",
+        ),
+        { code: version > schemaVersion ? "schema_newer" : "migration_needed" },
       );
     }
     timing?.("sqliteSchema", performance.now() - checking);
@@ -266,8 +282,11 @@ export function openStorage(
       },
       health: () => {
         if (sqlite.pragma("quick_check(1)", { simple: true }) !== "ok") {
-          throw new Error(
-            "SQLite integrity check failed. Preserve the database and restore a known-good backup.",
+          throw Object.assign(
+            new Error(
+              "SQLite integrity check failed. Preserve the database and restore a known-good backup.",
+            ),
+            { code: "SQLITE_CORRUPT" },
           );
         }
         return { schemaVersion: readVersion(sqlite) };

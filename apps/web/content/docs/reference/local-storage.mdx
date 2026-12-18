@@ -20,3 +20,9 @@ Use SQLite-aware backup procedures because SQLite may use WAL and SHM sidecars. 
 ## Data removal
 
 Use `ctxflow context --json` to find record IDs. Run `ctxflow forget <entry-id>` and confirm to redact it from CtxFlow's resolved views. Copies in backups, exports, and earlier agent messages can still retain the content.
+
+## Check a snapshot before recovery
+
+The project file `.ctxflow/project.json` only identifies the project. The database holds records for multiple projects, consent, cursors and managed integration ownership. Provider files and approvals live elsewhere. An approved host can send retrieved plaintext to its provider.
+
+Never copy a live database file alone. CLI commands, MCP clients and hooks can write after the daemon stops. The [source backup procedure](https://github.com/Shavaiz-Ali/ctxflow/blob/master/docs/security.md) uses SQLite's online backup and checks the schema, integrity and foreign keys in a fresh private directory. Preserve the original, validate separately and keep hosts closed until you reconcile configuration and permissions. Use a pre-upgrade backup and a compatible CLI for rollback.

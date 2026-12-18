@@ -1,6 +1,6 @@
-# Release candidate installation
+# Release and recovery
 
-CtxFlow stages `@getctxflow/cli` and exposes the `ctxflow` executable. The upcoming candidate is `0.2.0-beta.2` and targets the npm `beta` dist-tag. The public `latest` dist-tag points to `0.1.0`.
+[Install from npm](quickstart.md) for ordinary use. The public packages are 0.1.0 (default) and 0.2.0-beta.2 (beta). Leave their tags, bytes and release records intact. The following source and workflow instructions are for maintainers.
 
 ## Build and install the candidate
 
@@ -19,7 +19,7 @@ ctxflow --version
 
 Run `ctxflow init`, `ctxflow connect --all`, `ctxflow capture enable`, and `ctxflow doctor` in the new project. Review the generated hooks in each host. If you move from a source checkout to an installed package, use `ctxflow disconnect --all` followed by `ctxflow connect --all` to update the managed absolute paths. Disconnecting preserves the database.
 
-If you installed the earlier private `@ctxflow/cli` candidate, disconnect its managed hooks in each configured project, then run `npm uninstall -g @ctxflow/cli` to free the global command. Install the new tarball and run `ctxflow setup` again to update the paths while keeping the existing SQLite data.
+[Disconnect and uninstall safely](quickstart.md#upgrade-disconnect-or-uninstall)
 
 The tarball includes the CLI, MCP server, hook worker, and the local runtime packages. It declares exact tested direct dependency versions and installs without workspace links. `ctxflow daemon start` selects verified Rust in a native tarball. Node-only tarballs and source checkouts default to Node. The installation smoke test invokes an actual global shim from a temporary prefix and exercises SQLite, MCP, both generated configurations, hook capture and restoration, and disconnect.
 
@@ -35,9 +35,9 @@ Build and verify the release binary on its target operating system, then pass `-
 | macOS ARM64 | `native/darwin-arm64/ctxflow-daemon`  |
 | macOS x64   | `native/darwin-x64/ctxflow-daemon`    |
 
-These layouts are staging targets. Support depends on actually building and exercising the matching artifact. The CI matrix covers all five proposed targets and requires native interoperability and a packed installation on each. The packages use per-target tarballs with npm OS and CPU constraints. [Native CI and platform status](native-ci.md) A normal user of a verified native artifact does not need Cargo. Install the standard Microsoft C++ build tools and Windows SDK for a Windows source build.
+The public package combines all five verified targets. CI also exercises platform-specific archives with OS and CPU constraints. [Native CI and platform status](native-ci.md) A normal user of a verified native artifact does not need Cargo. Install the standard Microsoft C++ build tools and Windows SDK for a Windows source build.
 
-A checksum detects mismatch against the package manifest. A manual default-branch workflow can create and verify GitHub build attestations for tested tarballs and binaries. Platform signing and macOS notarization require publisher identities. A future authorized public npm release from a public repository can use npm trusted publishing with OIDC and automatic provenance. The candidate is private and unpublished. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+A checksum detects mismatch against the package manifest. A manual default-branch workflow can create and verify GitHub build attestations for tested tarballs and binaries. Platform signing and macOS notarization require publisher identities. Publishing uses GitHub Actions OIDC and npm provenance. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
 Run `ctxflow daemon stop` to stop the running runtime, then `ctxflow daemon start --node` to switch to Node on the same SQLite data. Use `ctxflow daemon start --native` when Rust is required explicitly, including from a source checkout with a local build. [Native migration and troubleshooting](phase-1.5-migration.md)
 
@@ -53,8 +53,8 @@ The package validates the executable digest and build manifest before launch. A 
 
 ## Prepare the beta
 
-1. Manually run **CI** on the candidate branch to build, test and attest the native inputs for its exact commit.
-2. Run **Prepare or publish beta** on the same branch with the completed CI run ID, an empty tag and `publish=false`. The workflow verifies all ten attested native inputs and their hashes. It assembles one universal tarball, installs it on all five targets, checks the upgrade from the published `0.1.0` and verifies that npm uninstall preserves SQLite. Download `prepared-ctxflow-beta` within 30 days.
+1. Manually run **CI** on the approved default branch to build, test and attest the native inputs for its exact commit.
+2. Run **Prepare or publish beta** on the same branch with the completed CI run ID, an empty tag and `publish=false`. The workflow verifies all ten attested native inputs and their hashes. It assembles one universal tarball, installs it on all five targets, checks the upgrade from both published baselines and verifies that npm uninstall preserves SQLite. Download `prepared-ctxflow-beta` within 30 days.
 3. After merge approval, repeat both workflows from the resulting `master` commit. Verify the default-branch provenance and confirm the approved candidate SHA-256 against `SHA256SUMS`. [Beta release notes](beta-release-notes.md)
 
 ## Trusted publishing
@@ -71,6 +71,10 @@ On npmjs.com, open `@getctxflow/cli` → **Settings** → **Trusted publishing**
 
 Time a replacement entry for the approved publishing window. npm expires newly configured publishers if they miss their first-use deadline. Keep the GitHub repository variable `CTXFLOW_BETA_PUBLICATION` unset during preparation. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
-After separate tag and publication approval, annotate the exact verified `master` commit as `v0.2.0-beta.2` and push the tag. Enable `CTXFLOW_BETA_PUBLICATION` and dispatch **Prepare or publish beta** from `master` with that tag, its attested CI run ID and `publish=true`. The maintainer approves the `npm-beta` deployment. The workflow uses OIDC, publishes with `--tag beta`, checks the registry integrity and tag, then creates the GitHub prerelease. If npm succeeds and GitHub release creation fails, verify npm integrity and recover the GitHub prerelease separately.
+## Recover publication (unreleased workflow)
 
-GitHub Actions use pinned actions, a frozen pnpm lock and locked Rust dependencies.
+For a **future** version, approve the dry-run digest and annotated tag separately. Use the approved master commit, its attested CI run ID, matching tag and `approved_sha256`. After authorization enable `CTXFLOW_BETA_PUBLICATION`, request `publish=true` and select `finalize_only=false` only for a confirmed new publication. Review the protected npm-beta deployment. A different assembled digest blocks publication. Preparation and nonpublishing matrix tests need no npm credentials.
+
+Preparation can run concurrently. The protected publish job takes one package-wide lock before registry preflight and holds it through GitHub finalization. An absent version can be submitted once with OIDC and provenance only if its channel is empty or behind it in SemVer precedence. A stable version outranks a beta of the same core version. Beta numbers compare numerically. Network, authentication, rate-limit and unknown results do not authorize submission. Existing bytes must match npm integrity, Trusted Publisher identity, signed workflow provenance and commit. The job never edits dist-tags. A newer channel stays in place.
+
+If npm may have accepted the package, **rerun only the publish job on the original run** with its retained artifact and protected approval. Every rerun is verification-only for npm. Do not rerun preparation or dispatch from a later master. After bounded visibility checks it can finish only missing GitHub work. Matching assets are reused. Conflicts require manual investigation. If the artifact expires or verification stays ambiguous, stop and preserve the evidence. Confirm genuine absence and obtain a fresh approval before any new submission. Never retry a completed historical release.

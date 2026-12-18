@@ -42,6 +42,7 @@ async function hook(
   event: string,
   fields: Record<string, unknown> = {},
   cwd = env.project,
+  failedOutput = false,
 ) {
   const path =
     provider === "codex"
@@ -89,7 +90,8 @@ async function hook(
     child.once("error", fail);
   });
   expect(status, stderr).toBe(0);
-  expect(stderr).toBe("");
+  if (failedOutput) expect(stderr).toMatch(/could not process an agent hook/);
+  else expect(stderr).toBe("");
   if (!stdout) return "";
   const output = JSON.parse(stdout).hookSpecificOutput as {
     hookEventName: string;
@@ -210,6 +212,42 @@ it("replays scoped IPC notices and refreshes both active agent sessions through 
       page.events,
     );
 
+    // Exercise a real offer with a failed host pipe. The next boundary
+    // must retry the evidence with the cursor still at its prior position.
+    const fail = join(env.base, "pipe.cjs");
+    writeFileSync(
+      fail,
+      'process.stdout.write=(_,cb)=>{cb(new Error("fixture pipe"));return false}',
+    );
+    const broken = {
+      ...env,
+      env: {
+        ...env.env,
+        NODE_OPTIONS: '--require="' + fail.replaceAll("\\", "/") + '"',
+      },
+    };
+    await expect(
+      hook(
+        broken,
+        "codex",
+        codexHost,
+        "UserPromptSubmit",
+        {
+          turn_id: "failed",
+        },
+        env.project,
+        true,
+      ),
+    ).resolves.toBe("");
+    const failed = inspect((store) => store.live.cursor(codex));
+    expect(failed?.ack).toBe(codex.lastAcknowledged);
+    expect(failed?.failures).toBe(1);
+    if (!failed?.attemptedAt) throw new Error("Expected a failed offer");
+    // Automatic refresh debounces every offer, including failed writes.
+    // Wait for the recorded boundary so fast hosts exercise a real retry.
+    const remaining = Date.parse(failed.attemptedAt) + 1500 - Date.now();
+    if (remaining > 0)
+      await new Promise((resolve) => setTimeout(resolve, remaining));
     expect(
       await hook(env, "codex", codexHost, "UserPromptSubmit", {
         turn_id: "first",
@@ -469,6 +507,32 @@ it("detects the replay horizon, preserves history, and rejects expired subscript
     } finally {
       reopened.close();
     }
+    expect(prepareLiveDelivery(store, scope, false)).toBeUndefined();
+    // Drop the wake path and force multiple pages. ACK may only cross
+    // events that were actually offered within this page's budget.
+    writeFileSync(join(env.data, "sync.signal"), "unusable");
+    store.hooks.setSettings(project.id, { enabled: true, maxTokens: 256 });
+    for (let n = 0; n < 6; n++)
+      new ContextEngine(store).ingest({
+        projectId: project.id,
+        scope: "project",
+        category: "decision",
+        content: "Evidence " + n + " " + "x".repeat(140),
+      });
+    const seen = new Set<string>();
+    for (let n = 0; n < 6; n++) {
+      const part = prepareLiveDelivery(store, scope, false);
+      if (!part?.offerId) break;
+      expect(part.eventIds.length).toBeLessThan(6);
+      for (const id of part.eventIds) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+      }
+      expect(
+        acknowledgeLiveDelivery(store, project.id, session.id, part.offerId),
+      ).toBe(true);
+    }
+    expect(seen.size).toBe(6);
     expect(prepareLiveDelivery(store, scope, false)).toBeUndefined();
     expect(store.entries.get(project.id, entry.id)).toMatchObject({
       id: entry.id,

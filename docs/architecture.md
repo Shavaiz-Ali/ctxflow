@@ -1,8 +1,8 @@
 # Architecture
 
-The native and Node coordination runtimes share a single-instance lock and SQLite data store. The CLI validates matching native build metadata before an explicit Rust launch. [Native verification and release gates](native-ci.md)
+The native and Node coordination runtimes share a single-instance lock and SQLite data store. The CLI validates matching native build metadata before using the default packaged Rust runtime. [Native verification and release gates](native-ci.md)
 
-## Phase 5 entry points
+## Entry points
 
 The hot hook launcher imports only lifecycle decoding and path validation. Accepted payloads load a separate compiled runtime bundle with the storage and context engine. SQLite's native addon and shared schema library remain external. Timing-only diagnostics are opt-in. TypeScript and Drizzle still own context writes and schema changes.
 
@@ -12,7 +12,7 @@ The TypeScript CLI and MCP server resolve project identity, run migrations, and 
 
 The Rust daemon uses Tokio for local IPC and limits connection count, message size, and request duration. It coordinates multiple projects and tracks live sessions in memory. Rust reads the SQLite schema version, event position, and registered records. TypeScript and Drizzle remain the sole owner of schema migrations and durable writes. The shared legacy daemon lock excludes concurrent native and Node instances in the same installation data directory.
 
-The `ctxflow-ipc` crate and TypeScript IPC client implement the [v1 JSON contract](../protocol/v1/README.md). Windows uses a current-user named pipe with remote clients rejected. Unix uses a private socket and peer credentials. Rust is used for the background process and native transport controls. TypeScript retains the existing application services. The Node runtime remains the default while native parity is being verified.
+The `ctxflow-ipc` crate and TypeScript IPC client implement the [v1 JSON contract](../protocol/v1/README.md). Windows uses a current-user named pipe with remote clients rejected. Unix uses a private socket and peer credentials. Rust is used for the background process and native transport controls. TypeScript retains the existing application services. Source and Node-only builds default to Node. A bad native checksum blocks automatic launch. The explicit `--node` compatibility path retains the shared lock.
 
 ## Project, branch, and worktree identity
 
@@ -44,10 +44,14 @@ Snapshot and handoff output projects stored evidence into bounded sections. Expl
 
 Schema v4 adds project capture settings, reversible integration records, normalized hook receipts, and source metadata for automatic checkpoints. The TypeScript hook worker validates its installation against the current worktree and checks consent before using the same SQLite transaction path as explicit capture. Narrow Git observations attribute each receipt without reconciling unrelated refs. Receipt rows preserve the observed time separately from receipt order.
 
-Setup stores a pending integration record before applying project file changes. Hook execution becomes active only after the installation finishes and project capture is enabled. Provider payload adapters pass bounded, structured facts to the worker. A synchronous startup hook returns prioritized evidence through the provider's documented context field, with a strict local output cap. The worker runs independently of the daemon.
+Schema version 5, record version 3, IPC v1 and doctor formatVersion 1 are independent contracts. Setup stores a pending integration record before applying project file changes. Hook execution becomes active only after the installation finishes and project capture is enabled. Provider payload adapters pass bounded, structured facts to the worker. A synchronous startup hook returns prioritized evidence through the provider's documented context field, with a strict local output cap. The worker runs independently of the daemon.
 
 ## Live coordination
 
 The TypeScript `BranchContext` API provides `startSession`, `capture`, and `endSession` for integration through supported agent interfaces. The daemon verifies IPC registration and event notifications against committed records. Schema v5 records live observations, branch-scoped acknowledgement cursors, project pause and lease settings, and warning acknowledgements. The SQLite writer pulses a bounded wake file after its outermost successful context transaction. The daemon wakes scoped IPC subscribers and returns event references. A final indexed read handles missed wakeups. The current lease supplies project, branch, and worktree scope. SQLite remains the durable source for offline capture, replay, and refresh.
 
 Both adapters refresh at UserPromptSubmit. A refresh stages an offer and advances the cursor after the local hook writer confirms output. MCP and CLI clients acknowledge offers explicitly. The live replay horizon bounds automatic work while preserving older evidence for explicit history reads. The optional watcher is a bounded signal for changes to one registered worktree's HEAD. It ingests no file content.
+
+## Recovery boundaries (unreleased)
+
+Provider files and SQLite cannot commit atomically. Before approved removal, the installation becomes pending with `ready=0` and a removal marker in its existing plan. Retrying compares original ownership against current files. A residual command is preserved and must be reviewed. Project-wide consent stays separate. The daemon wake file is a hint after commit. Failed output leaves a retryable offer. An acknowledgement records local delivery only, with no inference about a model's use of the data.

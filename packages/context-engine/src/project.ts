@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { linkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  linkSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   ensurePrivateDirectory,
@@ -19,6 +26,7 @@ import {
   openStorage,
   type Repositories,
   type Storage,
+  storageCause,
 } from "@ctxflow/storage";
 import { createEvent, LocalEventBus } from "@ctxflow/sync";
 import { z } from "zod";
@@ -39,6 +47,7 @@ export type ProjectStatus = {
   database: {
     state: "missing" | "healthy" | "unavailable";
     schemaVersion?: number;
+    cause?: ReturnType<typeof storageCause> | "missing";
   };
   registered: boolean;
 };
@@ -232,22 +241,33 @@ export function projectStatus(
     },
     configuration: configurationState(project),
     dataDirectory,
-    database: { state: "missing" },
+    database: { state: "missing", cause: "missing" },
     registered: false,
   };
   try {
-    if (statIfPresent(databaseFile(dataDirectory))) {
-      withProjectStorage(dataDirectory, (store) => {
-        status.database = {
-          state: "healthy",
-          schemaVersion: store.health().schemaVersion,
-        };
-        status.registered =
-          store.projects.get(project.id)?.rootPath === project.rootPath;
-      });
+    const file = databaseFile(dataDirectory);
+    const info = statIfPresent(file);
+    if (info) {
+      // Registration is a fact we can still read when writes are denied.
+      // Keep the write-readiness verdict separate from that lookup.
+      try {
+        withProjectStorage(dataDirectory, (store) => {
+          status.database = {
+            state: "healthy",
+            schemaVersion: store.health().schemaVersion,
+          };
+          status.registered =
+            store.projects.get(project.id)?.rootPath === project.rootPath;
+        });
+      } catch (error) {
+        status.database = { state: "unavailable", cause: storageCause(error) };
+      }
+      if (!(info.mode & 0o222))
+        status.database = { state: "unavailable", cause: "access_denied" };
+      else accessSync(file, constants.W_OK | constants.R_OK);
     }
-  } catch {
-    status.database = { state: "unavailable" };
+  } catch (error) {
+    status.database = { state: "unavailable", cause: storageCause(error) };
   }
   return status;
 }
