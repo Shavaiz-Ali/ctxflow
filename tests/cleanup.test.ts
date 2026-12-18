@@ -188,3 +188,38 @@ require("node:module").syncBuiltinESMExports();`,
     f.clean();
   }
 }, 45000);
+
+it("revalidates the preview before replacing a file and preserves matching unowned MCP", () => {
+  const f = workspace();
+  try {
+    f.cli("init");
+    const original = JSON.parse(
+      f.cli("agent", "config", "claude-code", "--json"),
+    ).contents;
+    writeFileSync(f.mcp, original);
+    f.cli(...connect);
+    f.cli(...disconnect);
+    expect(readFileSync(f.mcp, "utf8")).toBe(original);
+    rmSync(f.mcp);
+    const preload = join(f.base, "race.cjs");
+    writeFileSync(
+      preload,
+      `
+ const fs=require("node:fs"),real=fs.writeFileSync;
+ fs.writeFileSync=function(file,...args){
+ if(String(file).endsWith(".tmp"))real(".mcp.json",'{"external":true}');
+ return real(file,...args)
+ };
+ require("node:module").syncBuiltinESMExports();`,
+    );
+    const result = f.run(connect, preload);
+    expect(result.status).toBe(1);
+    expect(readFileSync(f.mcp, "utf8")).toBe('{"external":true}');
+    expect(f.state().status).toBe("pending");
+    f.cli(...connect);
+    f.cli(...disconnect);
+    expect(JSON.parse(readFileSync(f.mcp, "utf8"))).toEqual({ external: true });
+  } finally {
+    f.clean();
+  }
+}, 60000);

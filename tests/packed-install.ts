@@ -237,12 +237,32 @@ try {
         await setTimeout(100);
       }
       check(ready, "The installed daemon did not respond.");
-      const doctor=spawnSync(process.execPath,[bin,"doctor"],{cwd:project,env,encoding:"utf8",timeout:20000,windowsHide:true});
-      check(doctor.status===(invalid?1:0),"Incorrect human doctor verdict");
-      if(invalid){
-        for(const mode of ["--json","--report"]){
-          const report=spawnSync(process.execPath,[bin,"doctor",mode],{cwd:project,env,encoding:"utf8",timeout:20000,windowsHide:true});
-          check(report.status===1&&JSON.parse(report.stdout).packagedNative==="invalid"&&report.stdout.includes("native_invalid"),"Invalid native metadata was not diagnosed");
+      const doctor = spawnSync(process.execPath, [bin, "doctor"], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+        timeout: 20000,
+        windowsHide: true,
+      });
+      check(
+        doctor.status === (invalid ? 1 : 0),
+        "Incorrect human doctor verdict",
+      );
+      if (invalid) {
+        for (const mode of ["--json", "--report"]) {
+          const report = spawnSync(process.execPath, [bin, "doctor", mode], {
+            cwd: project,
+            env,
+            encoding: "utf8",
+            timeout: 20000,
+            windowsHide: true,
+          });
+          check(
+            report.status === 1 &&
+              JSON.parse(report.stdout).packagedNative === "invalid" &&
+              report.stdout.includes("native_invalid"),
+            "Invalid native metadata was not diagnosed",
+          );
         }
       }
       check(

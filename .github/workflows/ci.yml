@@ -113,6 +113,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/packed-install.ts $prefix --native
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/packed-lifecycle.ps1 -Archive $archive -Version $pack[0].version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $native = Join-Path $stage 'native/${{ matrix.target }}'
           $files = Get-ChildItem -LiteralPath $native -File
           $files | Copy-Item -Destination $artifacts
