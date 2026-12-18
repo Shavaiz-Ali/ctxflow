@@ -239,9 +239,15 @@ it("replays scoped IPC notices and refreshes both active agent sessions through 
         true,
       ),
     ).resolves.toBe("");
-    expect(inspect((store) => store.live.cursor(codex)?.ack)).toBe(
-      codex.lastAcknowledged,
-    );
+    const failed = inspect((store) => store.live.cursor(codex));
+    expect(failed?.ack).toBe(codex.lastAcknowledged);
+    expect(failed?.failures).toBe(1);
+    if (!failed?.attemptedAt) throw new Error("Expected a failed offer");
+    // Automatic refresh debounces every offer, including failed writes.
+    // Wait for the recorded boundary so fast hosts exercise a real retry.
+    const remaining = Date.parse(failed.attemptedAt) + 1500 - Date.now();
+    if (remaining > 0)
+      await new Promise((resolve) => setTimeout(resolve, remaining));
     expect(
       await hook(env, "codex", codexHost, "UserPromptSubmit", {
         turn_id: "first",
