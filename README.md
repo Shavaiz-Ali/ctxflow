@@ -4,23 +4,32 @@
 
 CtxFlow is a local-first context store for AI coding agents. Work across Claude Code, Codex, and other clients can span separate histories. CtxFlow gives those clients a shared place to read project decisions, tasks, constraints, and handoff notes.
 
-## Phase 5
+## What CtxFlow does
 
 - Initialize a project, check its registration, and diagnose local setup from the `ctxflow` command.
 - Store typed context, events, snapshots, and handoff records in local SQLite. The TypeScript context engine provides deterministic ingestion, filtering, and duplicate detection.
 - Inspect tracked branches and session activity without switching Git branches.
 - Capture decisions, tasks, constraints, progress, issues, file changes, and handoff notes from the CLI or MCP.
 - Save branch snapshots and handoffs, then resume from the current branch, an explicit branch, or a handoff ID.
-- Use the Node compatibility daemon for local IPC. The Rust implementation is available for explicit testing while native parity is pending.
+- Coordinate local clients through a shared daemon or work directly with SQLite.
 - Detect Claude Code and Codex executables and project-level CtxFlow MCP configuration.
 
 Git linked worktrees share a project and retain separate worktree identities. After you opt in, supported Claude Code and Codex hooks record bounded activity and load relevant saved context on session startup.
 
-## Install a release candidate
+## Install from npm
 
-The upcoming multi-agent beta is `0.2.0-beta.2`. Install the verified universal tarball during preflight or use `npm install -g @getctxflow/cli@beta` after publication. The executable is `ctxflow`. `ctxflow daemon start` selects the verified Rust binary in a native package. Use `ctxflow daemon start --node` for the Node compatibility runtime. [Installation and packaging](docs/release.md) · [Beta release notes](docs/beta-release-notes.md)
+Use Git and Node.js 24.14+ on the 24.x line or Node.js 26. Choose one channel. The default `npm install -g @getctxflow/cli` installs 0.1.0 for Claude Code and Codex. To use the published multi-agent beta, run
 
-## Install from source
+```sh
+npm install -g @getctxflow/cli@0.2.0-beta.2
+ctxflow --version
+```
+
+The moving `@beta` channel also tracks beta releases. Only the T3 Code with Codex ↔ standalone Codex path has verified T3 handoff evidence. Cursor and Google Antigravity remain previews. Verified native packages prefer Rust on Windows x64, macOS x64/ARM64 and Linux x64/ARM64. Use `ctxflow daemon start --node` for explicit Node compatibility. Windows binaries are unsigned.
+
+Run `ctxflow setup` in your checkout, review host approvals, then run `ctxflow doctor`. [Upgrade, cleanup and reinstall](docs/quickstart.md#upgrade-disconnect-or-uninstall) · [Backup and recovery](docs/security.md#validate-a-sqlite-backup)
+
+## Develop from source
 
 Use Node.js 26 LTS or Node.js 24.14 or later on the 24.x line, and pnpm 11.25.0. From this checkout, run:
 
@@ -105,7 +114,7 @@ pnpm lint
 pnpm format
 ```
 
-Rust and a platform C compiler are needed only for building the opt-in native daemon. Run the stop command from another terminal using the same data directory. Capture, snapshots, handoffs, and resume work with the daemon stopped. See [development](docs/development.md) for MCP setup and [architecture](docs/architecture.md) for package boundaries and data flow.
+Rust and a platform C compiler are needed only for building the native daemon from source. Run the stop command from another terminal using the same data directory. Capture, snapshots, handoffs, and resume work with the daemon stopped. See [development](docs/development.md) for MCP setup and [architecture](docs/architecture.md) for package boundaries and data flow.
 
 ## Privacy and contributing
 

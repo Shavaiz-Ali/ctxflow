@@ -23,3 +23,13 @@ ctxflow integrations
 ## Share a diagnostic report
 
 Run `ctxflow doctor --report`. Review the generated redacted JSON before posting it to an issue.
+
+## Diagnostic causes in the unreleased hardening build
+
+- `missing` or `access_denied` — check the effective directory and permissions before initializing anything.
+- `migration_needed` — validate a backup before running `ctxflow init`. For `schema_newer`, use a compatible newer CLI.
+- `busy` — wait for writers to finish. For `integrity_failure`, preserve the original and check a separate backup.
+- `addon_unavailable` or `native_invalid` — reinstall a verified package for the current runtime and platform.
+- `install_pending` — review configuration and retry connect. For `cleanup_pending`, review residual edits and retry disconnect. For `configuration_changed`, check absolute launch paths before reconnecting.
+
+An offline daemon permits standalone operations. Disabled capture and unverified host approval are informational.

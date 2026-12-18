@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep edited integration entries recoverable and disabled during incomplete removal. Partial cleanup now exits 1.
+- Align doctor verdicts, expose safe storage causes and guard newer SQLite schemas before WAL changes.
+- Add a source-only snapshot validator, packed reinstall checks and protected release reconciliation.
+
 ## 0.2.0-beta.2
 
 - Corrected the npm workflow to validate and publish an explicit local tarball path. The beta.1 tag records an unpublished candidate.

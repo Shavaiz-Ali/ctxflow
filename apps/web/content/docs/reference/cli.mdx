@@ -62,3 +62,9 @@ ctxflow --help
 ctxflow setup --help
 ctxflow sync --help
 ```
+
+## Cleanup and diagnostic outcomes
+
+`disconnect --all` applies to managed providers in one worktree. Capture consent belongs to the whole project. In the unreleased hardening build a partial removal returns exit code 1, retains a disabled pending record and identifies the preserved entries. Review and remove or restore them before retrying disconnect. Earlier versions may already have lost ownership, so check your host configuration manually.
+
+`doctor`, `doctor --json` and `doctor --report` use the same verdict in this build. Review the local redacted report before sharing. Configuration, approval, delivery and model use are different observations.

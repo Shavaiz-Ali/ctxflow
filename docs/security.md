@@ -41,3 +41,31 @@ IPC validates version, request ID, and payload shape. The Linux and macOS CI gat
 The daemons accept only the fixed coordination protocol. Native session and event notifications must match committed records. The optional watcher observes only notifications for HEAD in one registered Git metadata directory. It does not read HEAD, file contents, transcripts, or credentials. Git inspection uses read-only plumbing with repository overrides removed from the inherited environment.
 
 Local administrators and other programs running as the same user are trusted at this boundary. SQLite data is plaintext and CtxFlow does not track field-level secrets. Secure deletion, per-client access controls, and encryption at rest remain possible future improvements.
+
+## Validate a SQLite backup
+
+Use the Phase 9 source checkout with dependencies installed and `pnpm build` complete. This helper reads schema 5 using SQLite's online backup API, including committed WAL pages. It creates a new private destination and checks schema, integrity and foreign keys. Choose a trusted private parent outside the source directory. Use a fresh path on each run. First record the absolute directory from `ctxflow status` in the intended project.
+
+Unix shells
+
+```sh
+data="/absolute/path/from-status"
+copy="$HOME/ctxflow-backup-01"
+node packages/storage/backup.ts create "$data" "$copy"
+node packages/storage/backup.ts verify "$copy"
+```
+
+Windows PowerShell
+
+```powershell
+$data = 'C:\absolute\path\from-status'
+$copy = Join-Path $HOME 'ctxflow-backup-01'
+node packages/storage/backup.ts create $data $copy
+node packages/storage/backup.ts verify $copy
+```
+
+Never copy just `context.sqlite` from a live directory. The daemon, CLI, MCP clients and hooks can all participate in ongoing work. Keep a separate record of checkout paths, `.ctxflow/project.json`, provider settings and approvals. Stored ownership and consent in a snapshot may differ from the files currently on disk.
+
+For recovery, keep all writers and hosts stopped, preserve the original directory and verify the backup separately. Make a second validated copy in a new private directory using the same create command with the backup as source. Use an absolute `CTXFLOW_DATA_DIR` pointing at that copy in a dedicated shell to inspect `ctxflow status`, `ctxflow integrations` and `ctxflow context` from the original checkout. Keep the original database and backup untouched. Reconcile launch paths and consent before enabling any host. Validation never connects agents or restores files. A failed check means stop and find a known-good copy. Use a matching CLI with a pre-upgrade snapshot for rollback. Arbitrary downgrades and identity reassignment are unsupported.
+
+Full deletion is separate. Verify the absolute directory and every project using it, stop all writers, disconnect in each worktree and preserve a verified backup. Only then remove the intended local data directory yourself. Review project and host files separately. Neither logical forget nor file removal guarantees physical erasure.

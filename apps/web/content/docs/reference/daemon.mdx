@@ -19,3 +19,5 @@ A registered project and active session lease bound the watch. The daemon sends 
 ## Recovery
 
 Use `ctxflow daemon stop` to stop coordination. Check `ctxflow doctor` before restarting. If a native executable is blocked on Windows, use `ctxflow daemon start --node` and follow [daemon diagnostics](/docs/troubleshooting/daemon).
+
+A single daemon serves multiple projects sharing the same data directory. Coordinate restarts across projects. Wakeups only signal committed data. Failed output can be offered again. An acknowledgement records local receipt and says nothing about model use. A failed native checksum requires a verified reinstall. Automatic launch will stop.

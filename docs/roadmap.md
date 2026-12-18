@@ -1,15 +1,15 @@
 # Roadmap
 
-The native cutover depends on passing the real IPC and packed runtime gates across the [candidate platform matrix](native-ci.md). Complete distinct-user access checks and establish release signing and provenance before switching the default.
+## Published
 
-| Phase | Milestone                                                                                                                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Project foundation with local storage, project commands, event replay, daemon IPC, MCP reads, and adapter detection.                                                 |
-| 1.5   | Git worktrees, branch context, session attribution, checkpoints, and a native daemon with a versioned IPC contract. Native cutover is pending platform verification. |
-| 2     | Explicit capture, evidence snapshots, provider-independent handoffs, and resume via CLI and MCP.                                                                     |
-| 3     | Opt-in Claude Code and Codex hooks, automatic same-branch startup continuity, and deterministic context selection.                                                   |
-| 4     | Local IPC watches, lease and cursor persistence, prompt-boundary refresh, and evidence-based conflict warnings.                                                      |
-| 5     | Harden hook startup and input handling, verify provider-host behavior, test an independent npm install, and gate native cutover on verified parity.                  |
-| 6     | Establish signed, reproducible release artifacts on the validated platform matrix and complete native cutover after real IPC tests pass.                             |
-| 7     | Deeper conflict detection and context relevance improvements.                                                                                                        |
-| 8     | Optional team collaboration and cloud synchronization.                                                                                                               |
+The original milestones delivered local SQLite, Git-aware context, snapshots, handoffs, opt-in hooks and IPC. The 0.1.0 default release ships Claude Code and Codex support and a verified Rust default on the [five packaged targets](native-ci.md), with explicit Node compatibility. A package checksum or GitHub provenance does not imply platform signing.
+
+The published 0.2.0-beta.2 adds T3 Code configuration and workspace previews for Cursor and Google Antigravity. The verified T3 path uses Codex in T3 Code and standalone Codex through explicit MCP calls. See [host evidence](phase-8.1-verification.md).
+
+## Under review
+
+[Phase 9](phase-9-plan.md) covers recoverable integration removal, consistent diagnostics, upgrade and backup verification, and safe release finalization. See the [verification record](phase-9-verification.md) for limits.
+
+## Deferred
+
+Broader host validation, native signing, semantic retrieval, team and cloud synchronization and encryption infrastructure remain separate decisions. Older phase plans describe proposals at the time they were written.
