@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { linkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  linkSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   ensurePrivateDirectory,
@@ -19,6 +26,7 @@ import {
   openStorage,
   type Repositories,
   type Storage,
+  storageCause,
 } from "@ctxflow/storage";
 import { createEvent, LocalEventBus } from "@ctxflow/sync";
 import { z } from "zod";
@@ -39,6 +47,7 @@ export type ProjectStatus = {
   database: {
     state: "missing" | "healthy" | "unavailable";
     schemaVersion?: number;
+    cause?: ReturnType<typeof storageCause> | "missing";
   };
   registered: boolean;
 };
@@ -232,11 +241,18 @@ export function projectStatus(
     },
     configuration: configurationState(project),
     dataDirectory,
-    database: { state: "missing" },
+    database: { state: "missing", cause: "missing" },
     registered: false,
   };
   try {
-    if (statIfPresent(databaseFile(dataDirectory))) {
+    const file = databaseFile(dataDirectory);
+    const info = statIfPresent(file);
+    if (info) {
+      if (!(info.mode & 0o222))
+        throw Object.assign(new Error("Read-only database"), {
+          code: "EACCES",
+        });
+      accessSync(file, constants.W_OK | constants.R_OK);
       withProjectStorage(dataDirectory, (store) => {
         status.database = {
           state: "healthy",
@@ -246,8 +262,8 @@ export function projectStatus(
           store.projects.get(project.id)?.rootPath === project.rootPath;
       });
     }
-  } catch {
-    status.database = { state: "unavailable" };
+  } catch (error) {
+    status.database = { state: "unavailable", cause: storageCause(error) };
   }
   return status;
 }
