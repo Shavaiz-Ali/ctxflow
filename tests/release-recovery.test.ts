@@ -115,6 +115,7 @@ it("serializes protected writes and pins provenance and local archive arguments"
   const script = readFileSync("scripts/finalize-beta.ts", "utf8");
   expect(script).toMatch(/"publish",\s*archive,/);
   expect(script).toContain('"--provenance"');
+  expect(script).toContain('"--fetch-retries=0"');
   expect(script).not.toContain("--clobber");
 });
 

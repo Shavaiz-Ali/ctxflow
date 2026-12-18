@@ -238,6 +238,9 @@ await finish(
           "--tag",
           channel,
           "--provenance",
+          // The registry PUT can succeed even when its response is lost.
+          // Only the read-only reconciliation loop may retry requests.
+          "--fetch-retries=0",
         ],
         { stdio: "inherit", timeout: 180000 },
       );
