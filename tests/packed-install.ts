@@ -141,6 +141,19 @@ try {
     arguments: { category: "decision", content: marker, scope: "branch" },
   });
   check(!saved.isError, "Packed MCP could not save context.");
+  const tool = await client.callTool({
+    name: "ctxflow_retrieve_context",
+    arguments: { query: marker, explain: true },
+  });
+  const ranked = JSON.parse(
+    cli("context", "--ranked", "--query", marker, "--explain", "--json"),
+  );
+  check(
+    !tool.isError &&
+      JSON.stringify(tool.structuredContent) === JSON.stringify(ranked) &&
+      ranked.entries[0]?.content === marker,
+    "Packed CLI and MCP retrieval diverged.",
+  );
   // T3 Code imports the generated project-scoped transport. Exercise that
   // transport separately from the Claude hook and without a live model.
   const t3 = new Client({ name: "packed-t3-transport", version: "1" });

@@ -58,6 +58,7 @@ it("serves MCP tools through a real stdio client and validates project-scoped re
       "ctxflow_list_context",
       "ctxflow_list_handoffs",
       "ctxflow_resume_context",
+      "ctxflow_retrieve_context",
       "ctxflow_status",
       "ctxflow_sync_ack",
       "ctxflow_sync_pull",
@@ -65,6 +66,23 @@ it("serves MCP tools through a real stdio client and validates project-scoped re
     ]);
     const call = (name: string, args: Record<string, unknown> = {}) =>
       client.callTool({ name, arguments: args });
+    const ranked = await call("ctxflow_retrieve_context", {
+      query: "stdio",
+      explain: true,
+    });
+    const local = await promisify(execFile)(
+      process.execPath,
+      [cliPath, "context", "--query", "stdio", "--explain", "--json"],
+      { cwd: env.project, env: env.env },
+    );
+    expect(ranked.structuredContent).toEqual(JSON.parse(local.stdout));
+    expect(ranked.structuredContent).toMatchObject({
+      entries: [{ id: entry.id, content: entry.content }],
+    });
+    const secret = "password=fixture-value-never-print";
+    const rejected = await call("ctxflow_retrieve_context", { query: secret });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(rejected)).not.toContain(secret);
     expect(await call("ctxflow_status")).toMatchObject({
       structuredContent: { registered: true },
     });

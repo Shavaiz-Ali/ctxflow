@@ -54,6 +54,10 @@ node "/absolute/path/to/ctxflow/apps/cli/dist/bin.js" status
 
 Use `npm install -g @getctxflow/cli` to install the currently published version from the `latest` dist-tag. [Installation guide](docs/quickstart.md)
 
+### Find evidence for a task (unreleased)
+
+From a built source checkout, try `pnpm ctxflow context --query "rotate cookies" --file src/auth.ts --explain`. Use `--ranked` alone for a short overview. The read-only MCP equivalent is `ctxflow_retrieve_context`. Both work offline and leave live delivery untouched. See [examples and limits](docs/development.md#ranked-retrieval-unreleased).
+
 ## Connect Claude Code and Codex
 
 Cursor and Google Antigravity have workspace integration previews. T3 Code can connect through project-scoped MCP settings. [Additional environments](docs/phase-8-integrations.md) · [Verification matrix](docs/phase-8.1-verification.md)

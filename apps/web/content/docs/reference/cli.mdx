@@ -38,6 +38,15 @@ Use `capture --scope <scope>` with project, branch, or session. The branch flag 
 
 Use `context --history` for recorded branch events, `--all-branches` for an overview, or `--session <id>` for a session. `context`, `records`, and `checkpoints` support `--limit`, `--offset`, `--branch`, and `--json`. `handoff --to <provider>` sets the intended provider and `resume --handoff <id>` selects an exact handoff.
 
+### Ranked context (unreleased source builds)
+
+```bash
+ctxflow context --ranked
+ctxflow context --query "rotate cookies" --file src/auth.ts --max-tokens 1024 --explain --json
+```
+
+Any ranking flag selects the current checkout. Repeat `--file` for up to eight relative hints or filter with `--category decision`. Use `--limit` for 1–50 groups (default 12). The approximate budget covers the compact JSON, defaults to 2,048 tokens and accepts 128–8,192. An abbreviated entry keeps its attribution and omits the full statement. Use ordinary history for older evidence. Branch selection, history and pagination offsets are separate from ranking.
+
 ## Diagnostics and live delivery
 
 | Command | Purpose |

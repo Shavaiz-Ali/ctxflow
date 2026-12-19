@@ -83,6 +83,9 @@ jobs:
       - name: Measure context quality against six deterministic scenarios
         if: matrix.target == 'linux-x64' && matrix.node == 24
         run: pnpm evaluate:quality
+      - name: Check ranked retrieval quality and output size
+        if: matrix.target == 'linux-x64' && matrix.node == 24
+        run: node --expose-gc tests/evaluate-retrieval.ts
       - name: Check local npm release archive arguments
         if: matrix.target == 'linux-x64' && matrix.node == 24
         run: bash tests/release-archive.sh

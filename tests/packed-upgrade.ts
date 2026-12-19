@@ -215,6 +215,11 @@ if (mode === "seed") {
   assert.deepEqual(json("capture", "status"), before.capture);
   assert.equal(records(), saved);
   retained();
+  const ranked = cli("context", "--query", "upgrade", "--json");
+  assert.ok(
+    ranked.includes(decision) && !ranked.includes("Forgotten upgrade evidence"),
+  );
+  assert.equal(records(), saved);
   assert.equal(json("integrations").providers[0].status, "connected");
   const retry = json(
     "sync",
