@@ -32,6 +32,16 @@ A branch capture writes the context entry, its typed event, session activity, an
 
 CLI commands default to the current branch and shared entries. A detached or untracked checkout defaults to shared entries. Explicit branch selection and session history apply branch filters and report when the session has activity elsewhere. MCP resolves the current checkout again for each context query, with explicit cross-branch selection available. Both interfaces expose attribution and avoid Git mutations.
 
+## Ranked reads
+
+`ContextWorkflow.retrieve` binds the registered checkout and uses a read transaction. `retrieveContext` uses the existing visibility predicate, project key, active Git identity and scope filters before pagination. Project evidence is shared. Branch evidence requires the current tracked branch. Session rows additionally require a selected session in this worktree and the same branch or detached commit. Legacy unscoped rows with no session follow their branch attribution. Read up to 32 records per category per eligible scope (448 maximum without a session, 672 with one). Older rows in busy categories can fall outside this window. The cap bounds records materialized by TypeScript. SQLite may visit more rows.
+
+Group exact text, category, state, reference and verification in the same scope. Preserve duplicate IDs and sources when space permits. A decision with `supersedes:<uuid>` may replace an earlier or simultaneous decision in the same visible scope. Unusable links expose no target. Different active decisions with a common reference or replacement target carry a possible conflict flag. This mechanism cannot infer contradictions from prose. History, startup revision keys and snapshot membership retain their existing meanings.
+
+Use fixed points for reproducibility. Constraints start at 27, decisions 25, issues 18, handoff notes 16, tasks 12, progress 6 and file changes 4. Add the rounded fraction of distinct lowercase Unicode letter/number query terms present in text or reference times 54. An exact path reference adds 60 (optional line and column), otherwise a path in text adds 32. Pending adds 16 and completion subtracts 8. Current worktree adds 3, branch scope 2 and session scope 4. The newest four active groups receive 6, decreasing by 1 per four groups to zero. Break ties by descending creation time then descending ID. Empty hints contribute zero.
+
+Count compact UTF-8 JSON plus a newline at approximately four bytes per token, including escaped text, notice and metadata. MCP transport framing and duplicate representations are outside this estimate. Keep ranked groups in order. If necessary, drop additional origins with a count, then withhold the entire statement. Skip a group if even its required attribution cannot fit. `truncated` covers the output limit or budget, independent of the candidate window. This path has no live cursor or acknowledgment.
+
 ## Phase 2 artifacts
 
 Schema v3 appends capture provenance, snapshot details, and handoff branch and provider metadata to the existing tables. It allows a nullable source session for manual handoffs. Migration preserves record IDs, earlier evidence, and event ordering. The CLI and MCP use the same context workflow service. Each write is checked against the canonical worktree and logical project, and the MCP server binds both at startup.

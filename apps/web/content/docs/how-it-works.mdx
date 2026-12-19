@@ -28,6 +28,10 @@ The daemon can coordinate local watches and delivery through IPC. SQLite remains
 
 Context is selected for the registered project and applicable branch. Supported hooks can return scoped context at startup or a later prompt boundary. An approved host can also explicitly call `ctxflow_list_context`. A host-side acknowledgment records delivery evidence. A model response is a separate verification step.
 
+### Task-specific reads (unreleased source builds)
+
+A compatible MCP client can call `ctxflow_retrieve_context` with `{"query":"rotate cookies","files":["src/auth.ts"],"explain":true}`. It ranks a bounded set of local records for the checkout. File hints match stored evidence without opening files. Review the source, scope and possible conflicts before acting. An explicit read leaves hook delivery and live cursors alone.
+
 ## Local boundaries
 
 CtxFlow has no cloud transport. Its local SQLite database is unencrypted. Automatic capture is opt-in. Host approvals govern tool access, and an approved agent can forward retrieved context to its model provider. See [local storage](/docs/reference/local-storage) and [daemon synchronization](/docs/reference/daemon).

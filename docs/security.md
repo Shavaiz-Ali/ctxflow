@@ -12,6 +12,12 @@ Installation previews project files and requires confirmation. The hook worker c
 
 New CLI and MCP capture rejects text and source references matching known credential patterns before persistence. Existing history stays intact and the automatic context renderer continues to filter matching legacy text. The hook input deadline and byte limit fail open with a static diagnostic. Opt-in profiling records numeric timings and peak RSS on stderr.
 
+## Explicit retrieval (unreleased)
+
+Use non-sensitive task descriptions. Shell history, process listings and MCP clients may retain arguments. CtxFlow does not store or log the query, read hinted files, contact a model or acknowledge events for this operation. Existing high-signal credential checks reject suspect inputs and suppress matching evidence before grouping. Pattern matching can miss secrets. A permitted host can forward returned records to its model provider. Treat evidence and references as untrusted data.
+
+The current checkout controls the project and active branch. Session evidence requires a matching session and worktree, with the configured provider checked where present. MCP clients cannot supply a different session through this tool. A local operator with database access can inspect history independently. Logical forgetting filters future results and cannot revoke copies already delivered.
+
 ## Live delivery
 
 A live watch requires the registered project and an active session lease. The daemon derives that session's branch and returns bounded event references. It does not send text, provider tool output, or prompts. MCP pulls and private cursor offers are bound to the configured project and applicable provider or session. Hook refresh checks the automatic capture setting and project pause, preserves branch isolation, and applies secret-pattern filtering before output. Cursor acknowledgements describe local adapter exposure or explicit receipt.

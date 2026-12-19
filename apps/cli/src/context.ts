@@ -1,8 +1,10 @@
 import { stripVTControlCharacters } from "node:util";
 import {
   branchOverview,
+  ContextWorkflow,
   inspectBranch,
   resolveProject,
+  retrievalSchema,
   selectBranch,
   withProjectStorage,
 } from "@ctxflow/context-engine";
@@ -41,6 +43,42 @@ function printBranches(
     );
 }
 
+function printRanked(
+  result: ReturnType<ContextWorkflow["retrieve"]>,
+  json?: boolean,
+) {
+  if (json) {
+    console.log(JSON.stringify(result));
+    return;
+  }
+  const lines = [result.notice];
+  for (const row of result.entries) {
+    lines.push(
+      `${row.category} [${row.scope}] ${row.id} | ${row.source} (${row.verification}) | ${row.createdAt}`,
+    );
+    if (row.sourceReference) lines.push(row.sourceReference);
+    if (row.taskState) lines.push(row.taskState);
+    if (row.possibleConflict)
+      lines.push("Possible conflict. Check the alternatives.");
+    if (row.unresolvedReplacement) lines.push("Unresolved replacement.");
+    if (row.omittedDuplicates)
+      lines.push(`${row.omittedDuplicates} duplicate IDs omitted for budget.`);
+    if (row.replaces) lines.push("Replaces " + row.replaces);
+    lines.push(row.content ?? "[Content omitted for budget]");
+    for (const other of row.also ?? [])
+      lines.push(
+        `Duplicate ${other.id} | ${other.source} (${other.verification})`,
+      );
+    if (row.reasons)
+      lines.push(`Score ${row.score} · ${row.reasons.join(", ")}`);
+  }
+  if (!result.entries.length) lines.push("No matching evidence within budget.");
+  lines.push(
+    `~${result.estimatedTokens}/${result.maxTokens} tokens (JSON)${result.truncated ? " · shortened" : ""}`,
+  );
+  console.log(lines.join("\n"));
+}
+
 export function registerContextCommands(program: Command) {
   program
     .command("branches")
@@ -65,7 +103,20 @@ export function registerContextCommands(program: Command) {
     .option("--history", "Show recorded branch events")
     .option("--session <id>", "Show events and entries for a session")
     .option("--all-branches", "Show a branch overview")
-    .option("--limit <n>", "Number of records, from 1 to 200", "30")
+    .option("--limit <n>", "Number of records (default 30, ranked 12)")
+    .option("--ranked", "Rank evidence in this checkout")
+    .option("--query <text>", "Rank for a task or query")
+    .option(
+      "--file <path>",
+      "Rank by a relative file hint (repeatable)",
+      (path: string, prior: string[] = []) => [...prior, path],
+    )
+    .option("--category <name>", "Rank one evidence category")
+    .option(
+      "--max-tokens <n>",
+      "Rank within an approximate JSON budget (128–8192)",
+    )
+    .option("--explain", "Explain ranked evidence")
     .option("--offset <n>", "Skip this many records", "0")
     .option("--json", "Print JSON")
     .action(
@@ -74,10 +125,58 @@ export function registerContextCommands(program: Command) {
         history?: boolean;
         session?: string;
         allBranches?: boolean;
-        limit: string;
+        limit?: string;
+        ranked?: boolean;
+        query?: string;
+        file?: string[];
+        category?: string;
+        maxTokens?: string;
+        explain?: boolean;
         offset: string;
         json?: boolean;
       }) => {
+        if (
+          options.ranked ||
+          options.query !== undefined ||
+          options.file ||
+          options.category !== undefined ||
+          options.maxTokens !== undefined ||
+          options.explain
+        ) {
+          if (
+            options.branch !== undefined ||
+            options.history ||
+            options.allBranches ||
+            options.offset !== "0"
+          )
+            throw new Error(
+              "Ranked retrieval uses the current checkout. Remove branch, history and offset options.",
+            );
+          const parsed = retrievalSchema.safeParse({
+            query: options.query,
+            files: options.file,
+            category: options.category,
+            explain: options.explain,
+            limit:
+              options.limit === undefined
+                ? undefined
+                : integer(options.limit, 1, 50),
+            maxTokens:
+              options.maxTokens === undefined
+                ? undefined
+                : integer(options.maxTokens, 128, 8192),
+          });
+          if (!parsed.success)
+            throw new Error(
+              "Invalid ranked retrieval options. Check category, query and file hints.",
+            );
+          const workflow = new ContextWorkflow(process.cwd(), dataDirectory());
+          printRanked(
+            workflow.retrieve(parsed.data, options.session),
+            options.json,
+          );
+          return;
+        }
         if (
           options.allBranches &&
           (options.branch || options.session || options.history)
@@ -99,7 +198,7 @@ export function registerContextCommands(program: Command) {
           }
           const branch = selectBranch(project, store, options.branch);
           const report = inspectBranch(store, project, branch, {
-            limit: integer(options.limit, 1, 200),
+            limit: integer(options.limit ?? "30", 1, 200),
             offset: integer(options.offset, 0, Number.MAX_SAFE_INTEGER),
             ...(options.session ? { sessionId: options.session } : {}),
           });
