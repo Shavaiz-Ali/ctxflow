@@ -9,6 +9,9 @@ import { fixture } from "./fixture.ts";
 // Run in separate Node processes for comparable memory samples. Both
 // readers use identical synthetic workloads, a warm store and resolved Git.
 const baseline = process.argv.includes("--baseline");
+// Keep the mixed fixture for the original acceptance measurement.
+// In the dense workload the six targets sit 155–160 places back in one branch.
+const dense = process.argv.includes("--dense");
 const f = fixture();
 try {
   const git = (...args: string[]) =>
@@ -54,17 +57,18 @@ try {
   try {
     writer.transaction((tx) => {
       for (let i = 0; i < count; i++) {
-        const topic = topics[i];
+        const topic = topics[dense ? i - (count - 160) : i];
         const at = new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString();
         const id = randomUUID();
         if (topic) targets.push(id);
-        const category = topic
-          ? "decision"
-          : i % 50 === 0
-            ? "task"
-            : i % 5 === 0
-              ? "progress"
-              : "file_change";
+        const category =
+          dense || topic
+            ? "decision"
+            : i % 50 === 0
+              ? "task"
+              : i % 5 === 0
+                ? "progress"
+                : "file_change";
         tx.entries.insert(
           contextEntrySchema.parse({
             projectId: project.id,
@@ -77,7 +81,9 @@ try {
             schemaVersion: recordVersion,
             content: topic
               ? `Handle ${topic} retries with exponential backoff`
-              : `Review component ${i % 57} after change ${i} to shared layout and tests`,
+              : dense
+                ? `Keep retries bounded for component ${i} in the renderer`
+                : `Review component ${i % 57} after change ${i} to shared layout and tests`,
             sourceReference: topic
               ? `src/${topic}.ts`
               : `src/components/${i % 57}.ts`,
@@ -105,8 +111,9 @@ try {
               }),
             }
           : engine.retrieveContext(tx, project, {
-              query: `${topic} retries`,
-              files: [`src/${topic}.ts`],
+              ...(dense ? { category: "decision" as const } : {}),
+              ...(dense && i % 3 === 1 ? {} : { query: `${topic} retries` }),
+              ...(dense && i % 3 === 0 ? {} : { files: [`src/${topic}.ts`] }),
               limit: 12,
               maxTokens: 2048,
             }),
@@ -134,6 +141,7 @@ try {
     const hits = samples.filter((s) => s.hit).length;
     console.log(
       JSON.stringify({
+        fixture: dense ? "dense" : "mixed",
         reader: baseline ? "chronological" : "ranked",
         rows: count + 1,
         requests: samples.length,

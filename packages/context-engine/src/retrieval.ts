@@ -6,7 +6,7 @@ import {
   id,
   permittedPath,
 } from "@ctxflow/core";
-import type { Repositories } from "@ctxflow/storage";
+import type { EntryAudience, Repositories } from "@ctxflow/storage";
 import { z } from "zod";
 import { selectBranch } from "./branch.js";
 import { ContextError, type ProjectLocation } from "./project.js";
@@ -41,10 +41,124 @@ const newer = (a: ContextEntry, b: ContextEntry) =>
       ? -1
       : 1;
 
+type Hints = { terms: Set<string>; files: string[] };
+const termWeight = 54;
+const pathWeight = 60;
+const recentSize = 32;
+const extraGroups = 16;
+const searchDepth = 512;
+
+function safeEntry(entry: ContextEntry) {
+  return ![entry.content, entry.sourceReference, entry.capture?.source].some(
+    (value) => value && sensitive(value),
+  );
+}
+
+// Use the same Unicode terms, path normalization and weights for admission
+// and final ranking. Replacement links are relationships, never search text.
+function matchEvidence(
+  content: string,
+  reference: string | null,
+  { terms, files }: Hints,
+  award: (points: number, reason: string) => void,
+) {
+  const ref = reference?.replaceAll("\\", "/") ?? "";
+  if (terms.size) {
+    const tokens = words(content + " " + ref);
+    const hits = [...terms].filter((term) => tokens.has(term)).length;
+    award(
+      Math.round((termWeight * hits) / terms.size),
+      `query terms ${hits}/${terms.size}`,
+    );
+  }
+  if (files.length) {
+    const path = ref.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//, "");
+    if (files.includes(path)) award(pathWeight, "source path");
+    else if (files.some((file) => content.replaceAll("\\", "/").includes(file)))
+      award(32, "path in text");
+  }
+}
+
+// A saturated category may hide a more useful older record. Scan only this
+// authorized slice in descending order. Retain a bounded set of matches in
+// addition to the normal page. Empty hints take exactly the original path.
+function selectPage(
+  read: (limit: number, before?: ContextEntry) => ContextEntry[],
+  hints: Hints,
+) {
+  const page = read(recentSize);
+  const recent = page.filter(safeEntry);
+  if (page.length < recentSize || !(hints.terms.size || hints.files.length))
+    return activeEvidence(recent);
+  const recentIds = new Set(recent.map((e) => e.id));
+  const scores = new Map<string, number>();
+  const matches: ContextEntry[] = [];
+  const maxSignal =
+    (hints.terms.size ? termWeight : 0) + (hints.files.length ? pathWeight : 0);
+  // Later pages cannot beat a full set of perfect matches on the
+  // (signal, time, ID) admission order. Recheck after grouping because
+  // duplicates and superseded decisions must not fill these slots.
+  let perfect = 0;
+  function selected() {
+    const active = activeEvidence([...recent, ...matches]);
+    const older = active
+      .filter((g) => scores.has(g.entry.id))
+      .sort(
+        (a, b) =>
+          (scores.get(b.entry.id) ?? 0) - (scores.get(a.entry.id) ?? 0) ||
+          newer(a.entry, b.entry),
+      )
+      .slice(0, extraGroups);
+    return { recent: active.filter((g) => recentIds.has(g.entry.id)), older };
+  }
+  // Advance on the last authorized row even if it failed the privacy
+  // check. This cursor exists only inside the current read transaction.
+  let before = page.at(-1);
+  for (let remaining = searchDepth - recentSize; before && remaining > 0; ) {
+    const batch = Math.min(96, remaining);
+    const rows = read(batch, before);
+    remaining -= rows.length;
+    before = rows.at(-1);
+    for (const row of rows) {
+      if (!safeEntry(row)) continue;
+      const link = row.sourceReference?.startsWith("supersedes:");
+      let signal = 0;
+      matchEvidence(
+        row.content,
+        link ? null : row.sourceReference,
+        hints,
+        (points) => {
+          signal += points;
+        },
+      );
+      if (signal > 0) {
+        scores.set(row.id, signal);
+        if (signal === maxSignal) perfect++;
+      }
+      // A newer replacement may use entirely different language. Resolve
+      // those edges before selecting older matches to avoid reviving stale advice.
+      if (signal > 0 || (link && row.category === "decision"))
+        matches.push(row);
+    }
+    if (rows.length < batch || !remaining) break;
+    if (perfect >= extraGroups) {
+      const groups = selected();
+      if (
+        groups.older.filter((g) => scores.get(g.entry.id) === maxSignal)
+          .length === extraGroups
+      )
+        return [...groups.recent, ...groups.older];
+    }
+  }
+  const groups = selected();
+  return [...groups.recent, ...groups.older];
+}
+
 function candidates(
   tx: Repositories,
   project: ProjectLocation,
   options: Options,
+  hints: Hints,
   sessionId?: string,
   provider?: string,
 ) {
@@ -61,56 +175,47 @@ function candidates(
   )
     throw new ContextError("Use a session from this checkout and provider.");
 
-  // Like startup, reserve a page per category. Apply authorization in SQL
-  // so even a flood of other sessions cannot crowd out eligible records.
-  const rows: ContextEntry[] = [];
+  // The same repository predicates apply before LIMIT to every page.
+  const groups: Group[] = [];
   for (const category of options.category
     ? [options.category]
     : categorySchema.options) {
-    const page = { category, limit: 32, offset: 0 };
-    rows.push(
-      ...tx.entries.list(
-        project.id,
-        { ...page, branchId: null },
-        { scope: "project" },
-      ),
-    );
-    if (branchId)
-      rows.push(
-        ...tx.entries.list(
-          project.id,
-          { ...page, branchId },
-          { scope: "branch" },
+    function collect(audience: EntryAudience) {
+      groups.push(
+        ...selectPage(
+          (limit, before) =>
+            tx.entries.list(
+              project.id,
+              {
+                category,
+                limit,
+                offset: 0,
+                branchId: audience.scope === "project" ? null : branchId,
+                ...(audience.scope === "session" && sessionId
+                  ? { sessionId }
+                  : {}),
+              },
+              audience,
+              before,
+            ),
+          hints,
         ),
       );
-    if (sessionId && (!project.git || branchId || !project.git.headRef))
-      rows.push(
-        ...tx.entries.list(
-          project.id,
-          { ...page, branchId, sessionId },
-          {
-            scope: "session",
-            worktreeId,
-            ...(project.git && !branchId
-              ? { detachedCommit: project.git.commit }
-              : {}),
-          },
-        ),
-      );
+    }
+    collect({ scope: "project" });
+    if (branchId) collect({ scope: "branch" });
+    if (sessionId && (!project.git || branchId || !project.git.headRef)) {
+      collect({
+        scope: "session",
+        worktreeId,
+        ...(project.git && !branchId
+          ? { detachedCommit: project.git.commit }
+          : {}),
+      });
+    }
   }
-  return {
-    worktreeId,
-    rows: rows
-      .filter(
-        (e) =>
-          ![e.content, e.sourceReference, e.capture?.source].some(
-            (v) => v && sensitive(v),
-          ),
-      )
-      .sort(newer),
-  };
+  return { worktreeId, groups: groups.sort((a, b) => newer(a.entry, b.entry)) };
 }
-
 function origin(entry: ContextEntry) {
   return {
     id: entry.id,
@@ -222,12 +327,7 @@ const priority = {
   file_change: 4,
 };
 
-function rank(
-  groups: Group[],
-  terms: Set<string>,
-  files: string[],
-  tree: string | null,
-) {
+function rank(groups: Group[], hints: Hints, tree: string | null) {
   return groups
     .map((group, index) => {
       const { entry, reference } = group;
@@ -239,25 +339,7 @@ function rank(
           reasons.push(reason);
         }
       }
-      const ref = reference?.replaceAll("\\", "/") ?? "";
-      if (terms.size) {
-        const tokens = words(entry.content + " " + ref);
-        const hits = [...terms].filter((term) => tokens.has(term)).length;
-        award(
-          Math.round((54 * hits) / terms.size),
-          `query terms ${hits}/${terms.size}`,
-        );
-      }
-      if (files.length) {
-        const path = ref.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//, "");
-        if (files.includes(path)) award(60, "source path");
-        else if (
-          files.some((file) =>
-            entry.content.replaceAll("\\", "/").includes(file),
-          )
-        )
-          award(32, "path in text");
-      }
+      matchEvidence(entry.content, reference, hints, award);
       if (entry.taskState === "pending") award(16, "pending");
       if (entry.taskState === "completed") award(-8, "completed");
       if (tree && entry.worktreeId === tree) award(3, "this worktree");
@@ -365,15 +447,14 @@ export function retrieveContext(
       throw new ContextError("Use a permitted checkout-relative file hint.");
     return path;
   });
-  const { rows, worktreeId } = candidates(
+  const hints = { terms: words(options.query ?? ""), files };
+  const { groups, worktreeId } = candidates(
     tx,
     project,
     options,
+    hints,
     sessionId,
     provider,
   );
-  return fit(
-    rank(activeEvidence(rows), words(options.query ?? ""), files, worktreeId),
-    options,
-  );
+  return fit(rank(groups, hints, worktreeId), options);
 }

@@ -6,6 +6,8 @@ import {
   ContextWorkflow,
   initializeProject,
   removeContextEvidence,
+  resolveProject,
+  retrieveContext,
 } from "@ctxflow/context-engine";
 import { contextEntrySchema, now, recordVersion } from "@ctxflow/core";
 import { openStorage } from "@ctxflow/storage";
@@ -344,3 +346,221 @@ it("rejects unsafe hints and credentials without printing legacy secrets or quer
     expect(result.stdout + result.stderr).not.toContain(secret);
   }
 }, 60000);
+
+it("recalls an older decision behind 159 newer decisions in the same scope", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const key = (i: number) =>
+    `10000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+  try {
+    store.transaction((tx) => {
+      for (let i = 0; i < 160; i++) {
+        // Fixed times, including ties, make the first row the oldest by ID.
+        const at = new Date(
+          Date.UTC(2025, 0, 1) + Math.floor(i / 3) * 1000,
+        ).toISOString();
+        tx.entries.insert(
+          contextEntrySchema.parse({
+            id: key(i),
+            projectId: project.id,
+            category: "decision",
+            scope: "project",
+            createdAt: at,
+            updatedAt: at,
+            schemaVersion: recordVersion,
+            content:
+              i === 0
+                ? "Keep Zürich webhook retries idempotent"
+                : `Set retries for component ${i}`,
+            sourceReference: i === 0 ? "src/notify.ts:17:4" : null,
+          }),
+        );
+      }
+    });
+  } finally {
+    store.close();
+  }
+  const options = { category: "decision", maxTokens: 8192, limit: 50 } as const;
+  const recent = reader.retrieve(options);
+  expect(recent.entries.map((e) => e.id)).toEqual(
+    Array.from({ length: 32 }, (_, i) => key(159 - i)),
+  );
+  expect(reader.retrieve({ ...options, query: "  " })).toEqual(recent);
+  const query = {
+    ...options,
+    query: "ZÜRICH retries",
+    explain: true,
+    maxTokens: 256,
+  };
+  const result = reader.retrieve(query);
+  expect(result.entries[0]?.id).toBe(key(0));
+  expect(result).toEqual(reader.retrieve(query));
+  expect(Buffer.byteLength(JSON.stringify(result) + "\n")).toBeLessThanOrEqual(
+    1024,
+  );
+  expect(
+    reader.retrieve({ ...options, files: ["src/notify.ts"] }).entries[0]?.id,
+  ).toBe(key(0));
+  expect(reader.retrieve({ ...options, query: "unrelated" })).toEqual(recent);
+}, 60000);
+
+it("bounds history reads and short-circuits equally strong matches", () => {
+  initializeProject(f.project, f.data);
+  const project = resolveProject(f.project, f.data);
+  const store = openStorage(f.data);
+  try {
+    store.transaction((tx) => {
+      // Two more rows than the search horizon. The answer at position 512
+      // is eligible, and the one at position 513 must remain outside.
+      for (let i = 1; i <= 514; i++) {
+        const at = new Date(Date.UTC(2025, 0, 1) - i * 1000).toISOString();
+        tx.entries.insert(
+          contextEntrySchema.parse({
+            id: randomUUID(),
+            projectId: project.id,
+            category: "decision",
+            scope: "project",
+            createdAt: at,
+            updatedAt: at,
+            schemaVersion: recordVersion,
+            content: `Limit retries for module ${i}`,
+          }),
+        );
+      }
+    });
+    function measure(query: string) {
+      let read = 0;
+      const result = store.transaction((tx) =>
+        retrieveContext(
+          {
+            ...tx,
+            entries: {
+              ...tx.entries,
+              list(...args) {
+                const rows = tx.entries.list(...args);
+                read += rows.length;
+                return rows;
+              },
+            },
+          },
+          project,
+          { query, category: "decision", maxTokens: 8192, limit: 50 },
+        ),
+      );
+      return { read, entries: result.entries };
+    }
+    expect(measure("").read).toBe(32);
+    const deep = measure("512");
+    expect(deep.read).toBe(512);
+    expect(deep.entries[0]?.content).toBe("Limit retries for module 512");
+    expect(measure("513").entries).toHaveLength(32);
+    const common = measure("retries");
+    expect(common.read).toBeLessThan(512);
+    expect(common.entries).toHaveLength(48);
+  } finally {
+    store.close();
+  }
+}, 60000);
+
+it("applies scope, forgetting, credentials and replacements on historical pages", () => {
+  initGit();
+  const sessionId = session();
+  const another = session();
+  const foreign = initializeProject(f.base, f.data);
+  const hidden = new ContextWorkflow(f.base, f.data).capture({
+    category: "decision",
+    content: "Private lighthouse outside",
+    scope: "project",
+  }).entry;
+  const local = reader.capture({
+    category: "decision",
+    content: "Visible lighthouse",
+    scope: "branch",
+  }).entry;
+  const privateRow = reader.capture({
+    category: "decision",
+    content: "Session lighthouse",
+    scope: "session",
+    sessionId,
+  }).entry;
+  const otherSession = reader.capture({
+    category: "decision",
+    content: "Private lighthouse session",
+    scope: "session",
+    sessionId: another,
+  }).entry;
+  const old = reader.capture({
+    category: "decision",
+    content: "Obsolete lighthouse",
+    scope: "branch",
+  }).entry;
+  reader.capture({
+    category: "decision",
+    content: "Use a beacon instead",
+    scope: "branch",
+    sourceReference: `supersedes:${old.id}`,
+  });
+  const forgotten = reader.capture({
+    category: "decision",
+    content: "Forgotten lighthouse",
+    scope: "branch",
+  }).entry;
+  const store = openStorage(f.data);
+  try {
+    expect(foreign.id).not.toBe(local.projectId);
+    expect(removeContextEvidence(store, local.projectId, forgotten.id)).toBe(
+      true,
+    );
+    store.transaction((tx) => {
+      // Push every matching record into the older page. Even a full session
+      // page must use the original worktree, branch and provider predicates.
+      for (const entry of [local, privateRow]) {
+        for (let i = 0; i < 65; i++) {
+          const at = new Date(
+            Date.parse(entry.createdAt) + 60000 + i,
+          ).toISOString();
+          tx.entries.insert({
+            ...entry,
+            id: randomUUID(),
+            createdAt: at,
+            updatedAt: at,
+            content:
+              i === 0 ? "lighthouse password=synthetic-only" : `Unrelated ${i}`,
+          });
+        }
+      }
+    });
+  } finally {
+    store.close();
+  }
+  const query = {
+    category: "decision",
+    query: "lighthouse",
+    explain: true,
+  } as const;
+  const result = reader.retrieve(query, sessionId);
+  expect(
+    result.entries
+      .slice(0, 2)
+      .map((e) => e.id)
+      .sort(),
+  ).toEqual([local.id, privateRow.id].sort());
+  const text = JSON.stringify(result);
+  for (const id of [
+    hidden.id,
+    otherSession.id,
+    forgotten.id,
+    old.id,
+    "synthetic-only",
+  ])
+    expect(text).not.toContain(id);
+  expect(JSON.stringify(reader.retrieve(query))).not.toContain(privateRow.id);
+  git("switch", "-qc", "sibling");
+  const sibling = reader.capture({
+    category: "decision",
+    content: "Sibling rule",
+    scope: "branch",
+  }).entry;
+  const changed = reader.retrieve(query, sessionId);
+  expect(changed.entries.map((e) => e.id)).toEqual([sibling.id]);
+}, 120000);

@@ -72,18 +72,20 @@ export interface SessionRepository extends ProjectRecords<AgentSession> {
   update(session: AgentSession): boolean;
   list(projectId: string, branchId?: string | null): AgentSession[];
 }
+export type EntryAudience =
+  | { scope: "project" | "branch" }
+  | {
+      scope: "session";
+      worktreeId: string | null;
+      detachedCommit?: string | null;
+    };
 export interface EntryRepository extends ProjectRecords<ContextEntry> {
   findDuplicate(entry: ContextEntry): ContextEntry | undefined;
   list(
     projectId: string,
     filters: ValidatedContextFilters,
-    audience?:
-      | { scope: "project" | "branch" }
-      | {
-          scope: "session";
-          worktreeId: string | null;
-          detachedCommit?: string | null;
-        },
+    audience?: EntryAudience,
+    before?: Pick<ContextEntry, "createdAt" | "id">,
   ): ContextEntry[];
 }
 export interface EventRepository {
@@ -474,7 +476,7 @@ function makeRepositories(
           .get();
         return row && contextEntrySchema.parse(row);
       },
-      list(projectId, filters, audience) {
+      list(projectId, filters, audience, before) {
         const {
           category,
           sessionId,
@@ -515,6 +517,11 @@ function makeRepositories(
                         )
                       : undefined,
                   ),
+              // Seek strictly below the last row of a ranked page, using
+              // the same time/ID pair as ORDER BY (including timestamp ties).
+              before
+                ? sql`(${entries.createdAt}, ${entries.id}) < (${before.createdAt}, ${before.id})`
+                : undefined,
               // Ranked reads narrow the history query before pagination.
               // A legacy row with a session but no explicit scope is private.
               audience === undefined
