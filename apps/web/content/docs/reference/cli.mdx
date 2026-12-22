@@ -45,7 +45,16 @@ ctxflow context --ranked
 ctxflow context --query "rotate cookies" --file src/auth.ts --max-tokens 1024 --explain --json
 ```
 
-Any ranking flag selects the current checkout. Repeat `--file` for up to eight relative hints or filter with `--category decision`. Use `--limit` for 1–50 groups (default 12). The approximate budget covers the compact JSON, defaults to 2,048 tokens and accepts 128–8,192. An abbreviated entry keeps its attribution and omits the full statement. Use ordinary history for older evidence. Branch selection, history and pagination offsets are separate from ranking.
+Any ranking flag selects the current checkout. Repeat `--file` for up to eight relative hints or filter with `--category decision`. Use `--limit` for 1–50 groups (default 12). The approximate budget covers the compact JSON, defaults to 2,048 tokens and accepts 128–8,192. An abbreviated entry keeps its attribution and omits the full statement. Branch selection, history and pagination offsets are separate from ranking.
+
+If a ranked entry is abbreviated, increase `--max-tokens` (MCP `maxTokens`) and retry. The separate `ctxflow_list_context` tool returns at most 900 characters of statement content and 300 of the source reference, with `truncated: true` if either field was shortened. Increasing the ranked budget does not change those limits.
+
+For full stored statements, run ordinary `ctxflow context --json` in the same checkout. Match the record ID in `entries`. For older records, page through the results without ranking flags. For example, read 30 entries at a time and advance the offset by 30.
+
+```bash
+ctxflow context --json --limit 30 --offset 0
+ctxflow context --json --limit 30 --offset 30
+```
 
 ## Diagnostics and live delivery
 

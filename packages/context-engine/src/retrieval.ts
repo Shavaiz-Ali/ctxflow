@@ -233,9 +233,13 @@ type Group = {
   replaced?: boolean;
 };
 
+// A duplicate group's representative is its newest member. Preserve the
+// exact referenced record for chronology and the group for retirement.
+type Target = { entry: ContextEntry; group: Group };
+
 // Capture timestamps have millisecond resolution. Equal times are valid
 // for an explicit link, but malformed cyclic references must never hide all evidence.
-function wouldCycle(group: Group, prior: Group, byId: Map<string, Group>) {
+function wouldCycle(group: Group, prior: Group, byId: Map<string, Target>) {
   let cursor: Group | undefined = prior;
   const seen = new Set<Group>();
   while (cursor && !seen.has(cursor)) {
@@ -243,7 +247,7 @@ function wouldCycle(group: Group, prior: Group, byId: Map<string, Group>) {
     seen.add(cursor);
     const link: string | null = cursor.entry.sourceReference;
     cursor = link?.startsWith("supersedes:")
-      ? byId.get(link.slice("supersedes:".length))
+      ? byId.get(link.slice("supersedes:".length))?.group
       : undefined;
   }
   return false;
@@ -253,7 +257,7 @@ function wouldCycle(group: Group, prior: Group, byId: Map<string, Group>) {
 // negation, case or whitespace. Source identities survive independently.
 function activeEvidence(rows: ContextEntry[]) {
   const groups = new Map<string, Group>();
-  const byId = new Map<string, Group>();
+  const byId = new Map<string, Target>();
   for (const entry of rows) {
     const key = JSON.stringify([
       entry.scope,
@@ -271,7 +275,7 @@ function activeEvidence(rows: ContextEntry[]) {
       group = { entry, also: [], reference: entry.sourceReference };
       groups.set(key, group);
     }
-    byId.set(entry.id, group);
+    byId.set(entry.id, { entry, group });
   }
   // Resolve pointers only inside the already-authorized set. An invalid,
   // forgotten or out-of-window target must not leak even its identifier.
@@ -284,35 +288,42 @@ function activeEvidence(rows: ContextEntry[]) {
     const prior = byId.get(target);
     if (
       prior &&
-      prior !== group &&
+      prior.group !== group &&
       prior.entry.category === "decision" &&
       prior.entry.scope === entry.scope &&
       prior.entry.branchId === entry.branchId &&
       (entry.scope !== "session" ||
         prior.entry.sessionId === entry.sessionId) &&
       prior.entry.createdAt <= entry.createdAt &&
-      !wouldCycle(group, prior, byId)
+      !wouldCycle(group, prior.group, byId)
     ) {
       group.replaces = target;
-      prior.replaced = true;
+      prior.group.replaced = true;
     } else group.unresolvedReplacement = true;
   }
   const active = [...groups.values()].filter((g) => !g.replaced);
-  const references = new Map<string, Group>();
+  const references = new Map<string, Group[]>();
   for (const group of active) {
     const { entry, reference, replaces } = group;
     if (entry.category !== "decision" || (!reference && !replaces)) continue;
     const key = JSON.stringify([
       entry.scope,
       entry.branchId,
+      entry.scope === "session" ? entry.sessionId : null,
       reference,
       replaces,
     ]);
-    const previous = references.get(key);
-    if (previous && previous.entry.content !== entry.content) {
-      group.conflict = true;
-      previous.conflict = true;
-    } else references.set(key, group);
+    const bucket = references.get(key);
+    if (bucket) bucket.push(group);
+    else references.set(key, [group]);
+  }
+  // Different provenance can split identical text across several groups.
+  // Disagreement affects every active member, independent of input order.
+  for (const bucket of references.values()) {
+    const first = bucket[0];
+    if (first && bucket.some((g) => g.entry.content !== first.entry.content)) {
+      for (const group of bucket) group.conflict = true;
+    }
   }
   return active;
 }

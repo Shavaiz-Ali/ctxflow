@@ -2,6 +2,16 @@
 
 [Baseline ce59acc](https://github.com/Shavaiz-Ali/ctxflow/commit/ce59acc8350a20d387cb6ca0083248df06c22b93) · [Implementation f2a3431](https://github.com/Shavaiz-Ali/ctxflow/commit/f2a34314f31f509ed3bc074aed1d8945f0e0d9d6) · [Push CI](https://github.com/Shavaiz-Ali/ctxflow/actions/runs/50468736125) · [PR CI](https://github.com/Shavaiz-Ali/ctxflow/actions/runs/50468766262) · [Latest PR checks](https://github.com/Shavaiz-Ali/ctxflow/pull/15/checks)
 
+## Final review regressions
+
+On [e47aed8](https://github.com/Shavaiz-Ali/ctxflow/commit/e47aed870f434f2a8c24a235e1ff3571e26e56ef), two new [retrieval tests](../tests/retrieval.test.ts) failed before the engine changes. A later duplicate made a valid replacement unresolved, and a legacy group missed a conflict flag. After the fixes, all 17 tests in the retrieval and protocol files passed locally on Windows with Node 26.3.1.
+
+- With fixed timestamps, B supersedes A even after C repeats A. B names A, the original three rows retain their IDs and provenance in storage, and repeated reads agree. Forgetting A leaves B unresolved without exposing A's ID or silently retargeting C. A forward link to a newer duplicate, a malformed target, a self-link, a two-node cycle and a project-to-branch scope mismatch cannot retire evidence.
+- Three active groups share one reference. Reported X has two origins, reported Y contradicts X, and legacy X lacks capture metadata. All three receive the warning. Forgetting Y clears both remaining warnings. Different scopes sharing a reference do not conflict.
+- A [stdio test](../tests/protocol.test.ts) verifies the MCP list caps of 900 statement characters and 300 reference characters. The same record is abbreviated at 256 ranked tokens, complete at 1,024, and available in full by ID on the second ordinary CLI JSON page. The protocol suite also compares CLI and MCP ranked output directly.
+
+Run `pnpm exec vitest run tests/retrieval.test.ts tests/protocol.test.ts --maxWorkers=1` after building. See [PR #15 checks](https://github.com/Shavaiz-Ali/ctxflow/pull/15/checks) for the full matrix and native packaging results on the current head. The historical measurements below describe their original runs.
+
 ## Review fix for older decisions
 
 The [reviewed implementation](https://github.com/Shavaiz-Ali/ctxflow/commit/84fc7cb9c516094bfb31e7f405161d6ef844a6d7) selected only 32 decisions per eligible scope. The earlier mixed benchmark had six decisions, so it never exercised that cutoff. On the reviewed reader, the new 160-decision test returned ID ending in 159 instead of the oldest ID ending in 000. The corrected reader returns the oldest decision for either the Unicode query or the file hint. The original recent 32 remain identical with empty hints.
@@ -71,10 +81,10 @@ All scenarios use disposable data. The ranking tests are in [retrieval.test.ts](
 | 7   | Git history             | Detach hides attached records. An observed deletion followed by recreation yields a new branch ID.                                                                                                                   |
 | 8   | Duplicates              | Two sources share one statement, retaining both IDs or reporting omitted origins under pressure.                                                                                                                     |
 | 9   | Distinct decisions      | Negated advice stays distinct with the same reference.                                                                                                                                                               |
-| 10  | Supersession            | Only an explicit visible target is retired. Original storage remains intact.                                                                                                                                         |
-| 11  | Conflicts               | Both divergent decisions carry a possible conflict. Forgetting the target leaves an unresolved link.                                                                                                                 |
+| 10  | Supersession            | Chronology uses the exact authorized target. Later duplicates preserve valid links. Malformed, forward, cyclic and cross-scope links remain unresolved.                                                              |
+| 11  | Conflicts               | All active groups sharing a scoped reference with divergent content are flagged. Identical text alone, forgotten contradictions and other scopes do not trigger warnings.                                            |
 | 12  | Budget                  | Five budgets from 128 to 8192 count escaped UTF-8 JSON and newline. An oversized statement keeps attribution and no misleading prefix.                                                                               |
-| 13  | CLI and MCP             | [Protocol](../tests/protocol.test.ts) and [packed install](../tests/packed-install.ts) compare actual CLI JSON and stdio structured content.                                                                         |
+| 13  | CLI and MCP             | [Protocol](../tests/protocol.test.ts) and [packed install](../tests/packed-install.ts) compare CLI JSON and stdio output. Long statements exercise list caps, ranked budgets and paginated CLI history.              |
 | 14  | Live                    | [Live tests](../tests/live.test.ts) cover failed host output, cursor retry, scoped refresh and replay horizon. [Packed upgrades](../tests/packed-upgrade.ts) preserve a pending offer across retrieval.              |
 | 15  | Forget                  | Forgotten text and pointer IDs disappear from ranked evidence and explanations. Packed fixtures also test forgotten evidence.                                                                                        |
 | 16  | Database                | [Phase 9 probe](../tests/verify-phase9-retrieval.ts) compares every table, legacy CLI output, IDs, integrity and foreign keys before and after reads.                                                                |

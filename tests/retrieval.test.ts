@@ -11,7 +11,7 @@ import {
 } from "@ctxflow/context-engine";
 import { contextEntrySchema, now, recordVersion } from "@ctxflow/core";
 import { openStorage } from "@ctxflow/storage";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cliPath, fixture } from "./fixture.js";
 
 let f: ReturnType<typeof fixture>;
@@ -564,3 +564,209 @@ it("applies scope, forgetting, credentials and replacements on historical pages"
   const changed = reader.retrieve(query, sessionId);
   expect(changed.entries.map((e) => e.id)).toEqual([sibling.id]);
 }, 120000);
+
+// Pin capture times without sleeps. The newest duplicate represents its
+// group in the ranked view, but each relationship points to a specific ID.
+it("validates replacement chronology against the referenced duplicate", () => {
+  const project = initializeProject(f.project, f.data);
+  const original = {
+    category: "decision",
+    content: "Use polling",
+    sourceReference: "transport",
+  } as const;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.UTC(2030, 0, 1));
+    const a = reader.capture(original).entry;
+    vi.setSystemTime(Date.UTC(2030, 0, 2));
+    const b = reader.capture({
+      category: "decision",
+      content: "Use a stream",
+      sourceReference: `supersedes:${a.id}`,
+    }).entry;
+    expect(reader.retrieve().entries).toMatchObject([
+      { id: b.id, replaces: a.id },
+    ]);
+    vi.setSystemTime(Date.UTC(2030, 0, 3));
+    const c = reader.capture({ ...original, source: "codex" }).entry;
+    const active = reader.retrieve({ explain: true });
+    expect(active.entries).toMatchObject([{ id: b.id, replaces: a.id }]);
+    expect(active).toEqual(reader.retrieve({ explain: true }));
+    const store = openStorage(f.data);
+    try {
+      for (const row of [a, b, c])
+        expect(store.entries.get(project.id, row.id)).toEqual(row);
+      expect(removeContextEvidence(store, project.id, a.id)).toBe(true);
+    } finally {
+      store.close();
+    }
+    // An identical surviving record cannot stand in for a forgotten target.
+    const remaining = reader.retrieve({ explain: true });
+    expect(JSON.stringify(remaining)).not.toContain(a.id);
+    expect(remaining.entries.find((row) => row.id === b.id)).toMatchObject({
+      unresolvedReplacement: true,
+      sourceReference: null,
+    });
+    expect(remaining.entries.find((row) => row.id === c.id)).toMatchObject({
+      source: "codex",
+      duplicates: 0,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}, 60000);
+
+it("rejects invalid, cyclic and forward links even when an older duplicate exists", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const earlier = randomUUID(),
+    future = randomUUID(),
+    one = randomUUID(),
+    two = randomUUID(),
+    self = randomUUID();
+  try {
+    store.transaction((tx) => {
+      // Raw rows allow malformed cycles and references that predate their targets.
+      function insert(
+        id: string,
+        day: number,
+        content: string,
+        target?: string,
+      ) {
+        const at = new Date(Date.UTC(2025, 0, day)).toISOString();
+        tx.entries.insert(
+          contextEntrySchema.parse({
+            id,
+            projectId: project.id,
+            category: "decision",
+            scope: "project",
+            createdAt: at,
+            updatedAt: at,
+            schemaVersion: recordVersion,
+            content,
+            sourceReference: target ? `supersedes:${target}` : null,
+          }),
+        );
+      }
+      insert(earlier, 1, "same content");
+      insert(randomUUID(), 2, "forward", future);
+      insert(future, 3, "same content");
+      insert(one, 4, "left", two);
+      insert(two, 4, "right", one);
+      insert(self, 4, "self", self);
+      insert(randomUUID(), 4, "malformed", "invalid");
+    });
+  } finally {
+    store.close();
+  }
+  const { entries } = reader.retrieve({ explain: true });
+  expect(entries).toHaveLength(6);
+  expect(entries.find((e) => e.id === future)).toMatchObject({
+    duplicates: 1,
+    also: [{ id: earlier }],
+  });
+  for (const row of entries.filter((e) => e.id !== future)) {
+    expect(row).toMatchObject({
+      unresolvedReplacement: true,
+      sourceReference: null,
+    });
+    expect(row.replaces).toBeUndefined();
+  }
+}, 60000);
+
+it("marks every active provenance group in a conflicting reference bucket", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const legacy = randomUUID(),
+    other = randomUUID(),
+    first = randomUUID(),
+    latest = randomUUID();
+  try {
+    store.transaction((tx) => {
+      // Newest first this gives reported X (two origins), reported Y and
+      // legacy X. The legacy row agrees with the first group but not the second.
+      function insert(
+        id: string,
+        day: number,
+        content: string,
+        source?: string,
+      ) {
+        const at = new Date(Date.UTC(2025, 0, day)).toISOString();
+        tx.entries.insert(
+          contextEntrySchema.parse({
+            id,
+            projectId: project.id,
+            category: "decision",
+            scope: "project",
+            createdAt: at,
+            updatedAt: at,
+            schemaVersion: source ? recordVersion : 1,
+            content,
+            sourceReference: "retry-policy",
+            capture: source
+              ? {
+                  source,
+                  provider: null,
+                  observedBranch: null,
+                  observedCommit: null,
+                  branchOverride: false,
+                  verification: "reported",
+                }
+              : null,
+          }),
+        );
+      }
+      insert(legacy, 1, "Allow retries");
+      insert(other, 2, "Never retry", "manual");
+      insert(first, 3, "Allow retries", "manual");
+      insert(latest, 4, "Allow retries", "codex");
+    });
+    const result = reader.retrieve({ explain: true });
+    expect(result.entries).toHaveLength(3);
+    expect(result.entries.every((e) => e.possibleConflict)).toBe(true);
+    expect(result.entries[0]).toMatchObject({
+      id: latest,
+      source: "codex",
+      also: [{ id: first, source: "manual" }],
+    });
+    expect(result).toEqual(reader.retrieve({ explain: true }));
+    expect(removeContextEvidence(store, project.id, other)).toBe(true);
+    const same = reader.retrieve({ explain: true });
+    expect(same.entries.map((row) => row.id)).toEqual([latest, legacy]);
+    expect(same.entries.every((row) => !row.possibleConflict)).toBe(true);
+    expect(JSON.stringify(same)).not.toContain(other);
+  } finally {
+    store.close();
+  }
+}, 60000);
+
+it("keeps conflicts and replacement targets within the same scope", () => {
+  initGit();
+  const shared = reader.capture({
+    category: "decision",
+    scope: "project",
+    content: "Use TCP",
+    sourceReference: "transport",
+  }).entry;
+  reader.capture({
+    category: "decision",
+    scope: "branch",
+    content: "Use UDP",
+    sourceReference: "transport",
+  });
+  const invalid = reader.capture({
+    category: "decision",
+    scope: "branch",
+    content: "Use QUIC",
+    sourceReference: `supersedes:${shared.id}`,
+  }).entry;
+  const result = reader.retrieve({ explain: true });
+  expect(result.entries).toHaveLength(3);
+  expect(result.entries.every((e) => !e.possibleConflict && !e.replaces)).toBe(
+    true,
+  );
+  expect(result.entries.find((e) => e.id === invalid.id)).toMatchObject({
+    unresolvedReplacement: true,
+    sourceReference: null,
+  });
+}, 90000);
