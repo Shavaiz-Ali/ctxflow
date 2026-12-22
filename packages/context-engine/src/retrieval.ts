@@ -143,9 +143,17 @@ function selectPage(
     if (rows.length < batch || !remaining) break;
     if (perfect >= extraGroups) {
       const groups = selected();
+      // A lower ID in the next page can still supersede a match at
+      // the same timestamp. Wait until all winners are newer than
+      // the cursor, without extending the hard search horizon.
+      const boundary = before?.createdAt;
       if (
-        groups.older.filter((g) => scores.get(g.entry.id) === maxSignal)
-          .length === extraGroups
+        groups.older.length === extraGroups &&
+        groups.older.every(
+          (g) =>
+            scores.get(g.entry.id) === maxSignal &&
+            g.entry.createdAt !== boundary,
+        )
       )
         return [...groups.recent, ...groups.older];
     }
@@ -237,6 +245,31 @@ type Group = {
 // exact referenced record for chronology and the group for retirement.
 type Target = { entry: ContextEntry; group: Group };
 
+// Storage admits unscoped legacy rows only to the corresponding shared
+// audience after excluding rows with a session. Keep stored rows unchanged.
+function scopeOf(entry: ContextEntry) {
+  return entry.scope ?? (entry.branchId ? "branch" : "project");
+}
+
+// Use the same eligible edges for retirement and cycle detection. A raw
+// pointer to a future record cannot invalidate the rest of a valid chain.
+function eligibleTarget(group: Group, byId: Map<string, Target>) {
+  const { entry } = group;
+  const link = entry.sourceReference;
+  if (entry.category !== "decision" || !link?.startsWith("supersedes:")) return;
+  const prior = byId.get(link.slice("supersedes:".length));
+  if (
+    prior &&
+    prior.group !== group &&
+    prior.entry.category === "decision" &&
+    scopeOf(prior.entry) === scopeOf(entry) &&
+    prior.entry.branchId === entry.branchId &&
+    (entry.scope !== "session" || prior.entry.sessionId === entry.sessionId) &&
+    prior.entry.createdAt <= entry.createdAt
+  )
+    return prior;
+}
+
 // Capture timestamps have millisecond resolution. Equal times are valid
 // for an explicit link, but malformed cyclic references must never hide all evidence.
 function wouldCycle(group: Group, prior: Group, byId: Map<string, Target>) {
@@ -245,10 +278,7 @@ function wouldCycle(group: Group, prior: Group, byId: Map<string, Target>) {
   while (cursor && !seen.has(cursor)) {
     if (cursor === group) return true;
     seen.add(cursor);
-    const link: string | null = cursor.entry.sourceReference;
-    cursor = link?.startsWith("supersedes:")
-      ? byId.get(link.slice("supersedes:".length))?.group
-      : undefined;
+    cursor = eligibleTarget(cursor, byId)?.group;
   }
   return false;
 }
@@ -260,7 +290,7 @@ function activeEvidence(rows: ContextEntry[]) {
   const byId = new Map<string, Target>();
   for (const entry of rows) {
     const key = JSON.stringify([
-      entry.scope,
+      scopeOf(entry),
       entry.branchId,
       entry.scope === "session" ? entry.sessionId : null,
       entry.category,
@@ -284,20 +314,9 @@ function activeEvidence(rows: ContextEntry[]) {
     if (!reference?.startsWith("supersedes:")) continue;
     group.reference = null;
     if (entry.category !== "decision") continue;
-    const target = reference.slice("supersedes:".length);
-    const prior = byId.get(target);
-    if (
-      prior &&
-      prior.group !== group &&
-      prior.entry.category === "decision" &&
-      prior.entry.scope === entry.scope &&
-      prior.entry.branchId === entry.branchId &&
-      (entry.scope !== "session" ||
-        prior.entry.sessionId === entry.sessionId) &&
-      prior.entry.createdAt <= entry.createdAt &&
-      !wouldCycle(group, prior.group, byId)
-    ) {
-      group.replaces = target;
+    const prior = eligibleTarget(group, byId);
+    if (prior && !wouldCycle(group, prior.group, byId)) {
+      group.replaces = prior.entry.id;
       prior.group.replaced = true;
     } else group.unresolvedReplacement = true;
   }
@@ -307,7 +326,7 @@ function activeEvidence(rows: ContextEntry[]) {
     const { entry, reference, replaces } = group;
     if (entry.category !== "decision" || (!reference && !replaces)) continue;
     const key = JSON.stringify([
-      entry.scope,
+      scopeOf(entry),
       entry.branchId,
       entry.scope === "session" ? entry.sessionId : null,
       reference,
@@ -368,7 +387,7 @@ function evidence(item: ReturnType<typeof rank>[number], explain: boolean) {
   return {
     ...origin(entry),
     category: entry.category,
-    scope: entry.scope ?? (entry.branchId ? "branch" : "project"),
+    scope: scopeOf(entry),
     createdAt: entry.createdAt,
     sourceReference: reference ? clean(reference) : null,
     ...(entry.taskState ? { taskState: entry.taskState } : {}),

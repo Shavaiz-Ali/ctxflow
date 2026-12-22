@@ -770,3 +770,132 @@ it("keeps conflicts and replacement targets within the same scope", () => {
     sourceReference: null,
   });
 }, 90000);
+
+it("finishes a tied timestamp before stopping on the sixteenth match", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const key = (position: number) =>
+    `20000000-0000-4000-8000-${String(200 - position).padStart(12, "0")}`;
+  try {
+    store.transaction((tx) => {
+      for (let pos = 1; pos <= 129; pos++) {
+        // The first older page ends at 128. The next ID at that same
+        // millisecond replaces it, even though its text has no query hit.
+        const at = new Date(
+          Date.UTC(2025, 0, 1) - Math.min(pos, 128),
+        ).toISOString();
+        const hit = (pos >= 33 && pos <= 47) || pos === 128;
+        tx.entries.insert(
+          contextEntrySchema.parse({
+            id: key(pos),
+            projectId: project.id,
+            category: "decision",
+            scope: "project",
+            createdAt: at,
+            updatedAt: at,
+            schemaVersion: recordVersion,
+            content: hit ? `Timeout ${pos}` : `Other ${pos}`,
+            sourceReference: pos === 129 ? `supersedes:${key(128)}` : null,
+          }),
+        );
+      }
+    });
+    const result = reader.retrieve({
+      query: "timeout",
+      limit: 50,
+      maxTokens: 8192,
+    });
+    expect(result.entries.some((row) => row.id === key(128))).toBe(false);
+    expect(
+      result.entries.filter((row) => row.content?.startsWith("Timeout")),
+    ).toHaveLength(15);
+  } finally {
+    store.close();
+  }
+}, 60000);
+
+it("stops cycle detection at a chronologically invalid edge", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const p = randomUUID(),
+    q = randomUUID(),
+    n = randomUUID();
+  try {
+    // Q -> N -> P is valid. A backwards clock leaves P pointing forward
+    // to Q, which cannot close a cycle or cancel either valid edge.
+    for (const [id, target, day] of [
+      [p, q, 1],
+      [n, p, 2],
+      [q, n, 3],
+    ] as const) {
+      const at = new Date(Date.UTC(2025, 0, day)).toISOString();
+      store.entries.insert(
+        contextEntrySchema.parse({
+          id,
+          projectId: project.id,
+          category: "decision",
+          scope: "project",
+          createdAt: at,
+          updatedAt: at,
+          schemaVersion: recordVersion,
+          content: `Version ${day}`,
+          sourceReference: `supersedes:${target}`,
+        }),
+      );
+    }
+    expect(reader.retrieve().entries).toMatchObject([{ id: q, replaces: n }]);
+  } finally {
+    store.close();
+  }
+}, 60000);
+
+it("uses the project audience for migrated rows in grouping, conflicts and replacements", () => {
+  const project = initializeProject(f.project, f.data);
+  const store = openStorage(f.data);
+  const legacy = randomUUID(),
+    duplicate = randomUUID(),
+    other = randomUUID();
+  const at = "2025-01-01T00:00:00.000Z";
+  try {
+    const row = {
+      projectId: project.id,
+      category: "decision",
+      content: "Allow retries",
+      sourceReference: "retry-policy",
+      createdAt: at,
+      updatedAt: at,
+      schemaVersion: 1,
+    };
+    for (const fields of [
+      { id: legacy, scope: null },
+      { id: duplicate, scope: "project" },
+      { id: other, scope: "project", content: "Never retry" },
+    ])
+      store.entries.insert(contextEntrySchema.parse({ ...row, ...fields }));
+    const active = reader.retrieve({ explain: true });
+    expect(active.entries).toHaveLength(2);
+    expect(
+      active.entries.every((e) => e.scope === "project" && e.possibleConflict),
+    ).toBe(true);
+    const identical = active.entries.find((e) => e.content === row.content);
+    expect([identical?.id, identical?.also?.[0]?.id].sort()).toEqual(
+      [legacy, duplicate].sort(),
+    );
+    const updated = reader.capture({
+      category: "decision",
+      scope: "project",
+      content: "Retry twice",
+      sourceReference: `supersedes:${legacy}`,
+    }).entry;
+    const result = reader.retrieve();
+    expect(result.entries.map((e) => e.id).sort()).toEqual(
+      [updated.id, other].sort(),
+    );
+    expect(result.entries.find((e) => e.id === updated.id)?.replaces).toBe(
+      legacy,
+    );
+    expect(result.entries.every((e) => !e.possibleConflict)).toBe(true);
+  } finally {
+    store.close();
+  }
+}, 60000);

@@ -85,6 +85,8 @@ ctxflow context --json --limit 30 --offset 0
 ctxflow context --json --limit 30 --offset 30
 ```
 
+At detached HEAD, ordinary history defaults to shared entries. To inspect a session record from ranked retrieval or a session-bound MCP server, use `ctxflow context --json --session <uuid>` with that session’s ID. Keep `--session <uuid>` on every page as you advance `--offset`. On an attached branch, ordinary history can already include session entries from that branch.
+
 ## Capture, snapshots, handoffs, and resume
 
 ```sh
