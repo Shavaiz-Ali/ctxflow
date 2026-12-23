@@ -42,7 +42,16 @@ ctxflow --version
 
 ## Rollback and troubleshooting
 
-- **Rollback.** Close hosts and stop the daemon. Preserve the current data separately. Reinstall the prior version with `npm install -g --ignore-scripts @getctxflow/cli@0.2.0-beta.2` or pin `0.1.0` if that was your baseline. Use the matching verified pre-upgrade snapshot in a new private directory. Point `CTXFLOW_DATA_DIR` at that absolute path in a dedicated shell. Check status, context, and provider settings before reconnecting. Never overwrite the original database. Arbitrary schema downgrades are unsupported.
+**Rollback from beta.3**
+
+1. Close connected hosts, stop the daemon and preserve the current data and provider files separately. Create a verified working copy of the matching pre-upgrade snapshot in a new private directory. Never work directly on the backup or overwrite the original database.
+2. In a dedicated shell, set `CTXFLOW_DATA_DIR` to the working copy’s absolute path. Check `ctxflow status`, `ctxflow context` and `ctxflow integrations` in each affected worktree. Existing host settings can still point to the original directory.
+3. With beta.3 still installed and the working copy selected, review and run `ctxflow disconnect --all` in each affected worktree. Resolve preserved edits and retry any incomplete cleanup before proceeding. Review manually configured servers separately in each host.
+4. Reinstall the matching prior version with `npm install -g --ignore-scripts @getctxflow/cli@0.2.0-beta.2` or pin `0.1.0` for that baseline. Arbitrary schema downgrades are unsupported.
+5. From the same shell, run `ctxflow setup` for each intended host in each worktree. Check that launch settings point to the working copy, run `ctxflow doctor`, then restart the hosts and review permissions. Keep using the selected data directory in future CLI sessions.
+
+**Troubleshooting**
+
 - **Changed launch paths.** Review `ctxflow doctor --report` before sharing it. In each affected checkout, review `ctxflow disconnect --all`, reconcile any preserved edits, then run `ctxflow setup`. Manage manually exported connections in the host itself.
 - **Native startup.** Windows binaries are unsigned. Platform signing and macOS notarization are separate from package integrity. If local policy blocks the native runtime, stop any running daemon and use `ctxflow daemon start --node`.
 
