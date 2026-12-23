@@ -42,6 +42,51 @@ ctxflow branches
 
 Run `ctxflow init` after upgrading an existing installation to apply the additive migration and associate the checkout. Init also tracks the currently attached branch. Archived branches remain selectable. If more than one historical branch has a given name, use the branch UUID from `ctxflow branches`.
 
+## Ranked retrieval (unreleased)
+
+```sh
+ctxflow context --ranked
+ctxflow context --query "rotate cookies" --file src/auth.ts --max-tokens 1024 --explain --json
+ctxflow context --category task --limit 5
+ctxflow capture decision "Rotate cookies after login" --scope branch --reference "supersedes:<decision-uuid>"
+```
+
+Each new option opts in. Plain `context` keeps the historical output, including its default limit of 30. Rank only the current checkout. Use `--session <uuid>` with ranking to include that checkout's matching session. Omit branch overrides, history, all-branch mode and offsets. `--file` may repeat. Replace the placeholder in the capture example with an existing decision ID from the same scope. This link affects the ranked view only.
+
+Call `ctxflow_retrieve_context` with these optional fields, for example
+
+```json
+{
+  "query": "rotate cookies",
+  "files": ["src/auth.ts"],
+  "maxTokens": 1024,
+  "explain": true
+}
+```
+
+| CLI            | MCP          | Limits                                                                   |
+| -------------- | ------------ | ------------------------------------------------------------------------ |
+| `--ranked`     | empty object | Default ranking without hints                                            |
+| `--query`      | `query`      | 512 characters, a ranking signal                                         |
+| `--file`       | `files`      | Up to eight permitted relative paths of up to 240 characters each        |
+| `--category`   | `category`   | decision, constraint, task, issue, progress, file_change or handoff_note |
+| `--limit`      | `limit`      | 1–50 groups, default 12                                                  |
+| `--max-tokens` | `maxTokens`  | 128–8192, default 2048                                                   |
+| `--explain`    | `explain`    | Include score, reasons and duplicate count                               |
+
+MCP uses the configured identity, without project, session or branch arguments. Compare its structured content with CLI `--json`. Check `notice`, `entries`, `estimatedTokens`, `maxTokens` and `truncated`. Each entry includes ID, time, scope, source, verification, category, source reference and content. Inspect `also` for equivalent origins, `replaces` for an explicit link and `possibleConflict` for alternatives. `unresolvedReplacement` means a link could not be used. `omittedDuplicates` counts additional origins left out for space. With `abbreviated`, content is null. A bounded result cannot establish absence. See [selection policy](architecture.md#ranked-reads).
+
+If a ranked entry is abbreviated, increase `--max-tokens` (MCP `maxTokens`) and retry. The separate `ctxflow_list_context` tool returns at most 900 characters of statement content and 300 of the source reference, with `truncated: true` if either field was shortened. Increasing the ranked budget does not change those limits.
+
+For full stored statements, run ordinary `ctxflow context --json` in the same checkout. Match the record ID in `entries`. For older records, page through the results without ranking flags. For example, read 30 entries at a time and advance the offset by 30.
+
+```bash
+ctxflow context --json --limit 30 --offset 0
+ctxflow context --json --limit 30 --offset 30
+```
+
+At detached HEAD, ordinary history defaults to shared entries. To inspect a session record from ranked retrieval or a session-bound MCP server, use `ctxflow context --json --session <uuid>` with that session’s ID. Keep `--session <uuid>` on every page as you advance `--offset`. On an attached branch, ordinary history can already include session entries from that branch.
+
 ## Capture, snapshots, handoffs, and resume
 
 ```sh
@@ -103,18 +148,19 @@ Build the workspace and run `ctxflow init` from the target project. Use `ctxflow
 node /absolute/path/to/ctxflow/packages/mcp-server/dist/bin.js --project /absolute/path/to/project
 ```
 
-| Tool                      | Arguments                                                                                                | Result                                                             |
-| ------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `ctxflow_status`          | None                                                                                                     | Project identity, registration, configuration and database status. |
-| `ctxflow_get_project`     | None                                                                                                     | Metadata for the registered project.                               |
-| `ctxflow_list_context`    | Optional `branch`, `category`, `sessionId`, `from`, `to`, `keyword`, `limit`, `offset`                   | One page of matching entries.                                      |
-| `ctxflow_get_snapshot`    | `snapshotId`                                                                                             | A persisted snapshot with evidence excerpts.                       |
-| `ctxflow_capture_context` | `category`, `content`, optional `scope`, `branch`, `source`, `sourceReference`, `sessionId`, `taskState` | A captured or existing entry.                                      |
-| `ctxflow_create_snapshot` | Optional `branch`                                                                                        | A persisted snapshot for the selection.                            |
-| `ctxflow_create_handoff`  | Optional `branch`, `targetProvider`, `sessionId`                                                         | A persistent handoff and its snapshot.                             |
-| `ctxflow_list_handoffs`   | Optional `branch`, `sessionId`, `limit`, `offset`                                                        | A page of handoff IDs and metadata.                                |
-| `ctxflow_get_handoff`     | `handoffId`                                                                                              | A handoff with evidence and reachability metadata.                 |
-| `ctxflow_resume_context`  | Optional `branch` or `handoffId`                                                                         | Continuation context for the selection.                            |
+| Tool                       | Arguments                                                                                                | Result                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `ctxflow_status`           | None                                                                                                     | Project identity, registration, configuration and database status.          |
+| `ctxflow_get_project`      | None                                                                                                     | Metadata for the registered project.                                        |
+| `ctxflow_retrieve_context` | Optional `query`, `files`, `category`, `maxTokens`, `limit`, `explain`                                   | Ranked checkout evidence and estimated usage (unreleased).                  |
+| `ctxflow_list_context`     | Optional `branch`, `category`, `sessionId`, `from`, `to`, `keyword`, `limit`, `offset`                   | Matching entries, capped at 900 characters of content and 300 of reference. |
+| `ctxflow_get_snapshot`     | `snapshotId`                                                                                             | A persisted snapshot with evidence excerpts.                                |
+| `ctxflow_capture_context`  | `category`, `content`, optional `scope`, `branch`, `source`, `sourceReference`, `sessionId`, `taskState` | A captured or existing entry.                                               |
+| `ctxflow_create_snapshot`  | Optional `branch`                                                                                        | A persisted snapshot for the selection.                                     |
+| `ctxflow_create_handoff`   | Optional `branch`, `targetProvider`, `sessionId`                                                         | A persistent handoff and its snapshot.                                      |
+| `ctxflow_list_handoffs`    | Optional `branch`, `sessionId`, `limit`, `offset`                                                        | A page of handoff IDs and metadata.                                         |
+| `ctxflow_get_handoff`      | `handoffId`                                                                                              | A handoff with evidence and reachability metadata.                          |
+| `ctxflow_resume_context`   | Optional `branch` or `handoffId`                                                                         | Continuation context for the selection.                                     |
 
 The server uses the stable v2 Model Context Protocol SDK. Its stdio entry point negotiates with v2 and older compatible clients. [Official SDK stdio documentation](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio)
 

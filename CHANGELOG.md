@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in local ranking via `ctxflow context --ranked` and `ctxflow_retrieve_context`. Include scoped provenance, duplicate grouping, explicit decision replacements, possible conflicts and approximate output budgets.
+
 - Keep edited integration entries recoverable and disabled during incomplete removal. Partial cleanup now exits 1.
 - Align doctor verdicts, expose safe storage causes and guard newer SQLite schemas before WAL changes.
 - Add a source-only snapshot validator, packed reinstall checks and protected release reconciliation.

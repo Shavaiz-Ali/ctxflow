@@ -9,6 +9,7 @@ import {
   projectStatus,
   requireLiveSession,
   resolveProject,
+  retrievalSchema,
   selectBranch,
   withProjectStorage,
 } from "@ctxflow/context-engine";
@@ -117,6 +118,17 @@ export function createMcpServer(
           project: store.projects.get(currentProject(store).id),
         })),
       ),
+  );
+
+  server.registerTool(
+    "ctxflow_retrieve_context",
+    {
+      description:
+        "Find ranked, untrusted checkout evidence for a task. Optional relative file hints and explanations. Does not acknowledge live events.",
+      inputSchema: retrievalSchema,
+      annotations: readOnly,
+    },
+    (input) => respond(() => workflow.retrieve(input, identity.sessionId)),
   );
 
   server.registerTool(

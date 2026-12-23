@@ -29,6 +29,7 @@ import {
   type ProjectLocation,
   resolveProject,
 } from "./project.js";
+import { type RetrievalInput, retrieveContext } from "./retrieval.js";
 
 type Workspace = Pick<ProjectLocation, "id" | "workingPath">;
 type Details = z.output<typeof snapshotDetailsSchema>;
@@ -322,6 +323,12 @@ export class ContextWorkflow {
     } finally {
       store.close();
     }
+  }
+
+  retrieve(input: RetrievalInput = {}, sessionId?: string) {
+    return this.use("read", (tx, project) =>
+      retrieveContext(tx, project, input, sessionId, this.sourceProvider),
+    );
   }
 
   snapshot(request: z.input<typeof snapshotOptionsSchema> = {}) {

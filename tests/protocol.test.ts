@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { promisify } from "node:util";
 import { ContextEngine, initializeProject } from "@ctxflow/context-engine";
+import { contextEntrySchema, recordVersion } from "@ctxflow/core";
 import { daemonHealth } from "@ctxflow/daemon";
 import { openStorage } from "@ctxflow/storage";
 import { Client } from "@modelcontextprotocol/client";
@@ -58,6 +59,7 @@ it("serves MCP tools through a real stdio client and validates project-scoped re
       "ctxflow_list_context",
       "ctxflow_list_handoffs",
       "ctxflow_resume_context",
+      "ctxflow_retrieve_context",
       "ctxflow_status",
       "ctxflow_sync_ack",
       "ctxflow_sync_pull",
@@ -65,6 +67,23 @@ it("serves MCP tools through a real stdio client and validates project-scoped re
     ]);
     const call = (name: string, args: Record<string, unknown> = {}) =>
       client.callTool({ name, arguments: args });
+    const ranked = await call("ctxflow_retrieve_context", {
+      query: "stdio",
+      explain: true,
+    });
+    const local = await promisify(execFile)(
+      process.execPath,
+      [cliPath, "context", "--query", "stdio", "--explain", "--json"],
+      { cwd: env.project, env: env.env },
+    );
+    expect(ranked.structuredContent).toEqual(JSON.parse(local.stdout));
+    expect(ranked.structuredContent).toMatchObject({
+      entries: [{ id: entry.id, content: entry.content }],
+    });
+    const secret = "password=fixture-value-never-print";
+    const rejected = await call("ctxflow_retrieve_context", { query: secret });
+    expect(rejected.isError).toBe(true);
+    expect(JSON.stringify(rejected)).not.toContain(secret);
     expect(await call("ctxflow_status")).toMatchObject({
       structuredContent: { registered: true },
     });
@@ -153,3 +172,83 @@ it("runs one daemon per data directory and releases IPC and the database on shut
     await exit;
   }
 }, 25_000);
+
+it("distinguishes MCP list excerpts from ranked and paginated full statements", async () => {
+  const project = initializeProject(env.project, env.data);
+  const id = randomUUID();
+  const content = "x".repeat(900) + " except during maintenance";
+  const sourceReference = "r".repeat(300) + "#tail";
+  const at = "2025-01-01T00:00:00.000Z";
+  const store = openStorage(env.data);
+  try {
+    store.entries.insert(
+      contextEntrySchema.parse({
+        projectId: project.id,
+        id,
+        scope: "project",
+        category: "decision",
+        content,
+        sourceReference,
+        createdAt: at,
+        updatedAt: at,
+        schemaVersion: recordVersion,
+      }),
+    );
+    // Put the long statement on the second ordinary CLI page.
+    new ContextEngine(store).ingest({
+      projectId: project.id,
+      category: "progress",
+      content: "Newer record",
+    });
+  } finally {
+    store.close();
+  }
+  const client = new Client({ name: "ctxflow-excerpt-test", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [mcpPath, "--project", env.project],
+        env: { CTXFLOW_DATA_DIR: env.data },
+        stderr: "pipe",
+      }),
+    );
+    const list = await client.callTool({
+      name: "ctxflow_list_context",
+      arguments: { category: "decision" },
+    });
+    expect(list.structuredContent).toMatchObject({
+      entries: [
+        {
+          id,
+          content: content.slice(0, 900),
+          sourceReference: sourceReference.slice(0, 300),
+          truncated: true,
+        },
+      ],
+    });
+    const ranked = async (maxTokens: number) =>
+      (
+        await client.callTool({
+          name: "ctxflow_retrieve_context",
+          arguments: { category: "decision", maxTokens },
+        })
+      ).structuredContent;
+    expect(await ranked(256)).toMatchObject({
+      entries: [{ id, abbreviated: true, content: null }],
+    });
+    expect(await ranked(1024)).toMatchObject({
+      entries: [{ id, abbreviated: false, content, sourceReference }],
+    });
+    const page = await promisify(execFile)(
+      process.execPath,
+      [cliPath, "context", "--json", "--limit", "1", "--offset", "1"],
+      { cwd: env.project, env: env.env },
+    );
+    expect(JSON.parse(page.stdout).entries).toMatchObject([
+      { id, content, sourceReference },
+    ]);
+  } finally {
+    await client.close();
+  }
+}, 60000);

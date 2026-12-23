@@ -72,9 +72,21 @@ export interface SessionRepository extends ProjectRecords<AgentSession> {
   update(session: AgentSession): boolean;
   list(projectId: string, branchId?: string | null): AgentSession[];
 }
+export type EntryAudience =
+  | { scope: "project" | "branch" }
+  | {
+      scope: "session";
+      worktreeId: string | null;
+      detachedCommit?: string | null;
+    };
 export interface EntryRepository extends ProjectRecords<ContextEntry> {
   findDuplicate(entry: ContextEntry): ContextEntry | undefined;
-  list(projectId: string, filters: ValidatedContextFilters): ContextEntry[];
+  list(
+    projectId: string,
+    filters: ValidatedContextFilters,
+    audience?: EntryAudience,
+    before?: Pick<ContextEntry, "createdAt" | "id">,
+  ): ContextEntry[];
 }
 export interface EventRepository {
   position(): number;
@@ -464,7 +476,7 @@ function makeRepositories(
           .get();
         return row && contextEntrySchema.parse(row);
       },
-      list(projectId, filters) {
+      list(projectId, filters, audience, before) {
         const {
           category,
           sessionId,
@@ -505,6 +517,35 @@ function makeRepositories(
                         )
                       : undefined,
                   ),
+              // Seek strictly below the last row of a ranked page, using
+              // the same time/ID pair as ORDER BY (including timestamp ties).
+              before
+                ? sql`(${entries.createdAt}, ${entries.id}) < (${before.createdAt}, ${before.id})`
+                : undefined,
+              // Ranked reads narrow the history query before pagination.
+              // A legacy row with a session but no explicit scope is private.
+              audience === undefined
+                ? undefined
+                : audience.scope === "session"
+                  ? and(
+                      sessionId ? eq(entries.sessionId, sessionId) : sql`0`,
+                      eq(entries.scope, "session"),
+                      audience.worktreeId
+                        ? eq(entries.worktreeId, audience.worktreeId)
+                        : isNull(entries.worktreeId),
+                      audience.detachedCommit === undefined
+                        ? undefined
+                        : audience.detachedCommit
+                          ? eq(
+                              entries.commitShaAtEvent,
+                              audience.detachedCommit,
+                            )
+                          : sql`0`,
+                    )
+                  : or(
+                      eq(entries.scope, audience.scope),
+                      and(isNull(entries.scope), isNull(entries.sessionId)),
+                    ),
               category ? eq(entries.category, category) : undefined,
               sessionId ? eq(entries.sessionId, sessionId) : undefined,
               from ? gte(entries.createdAt, from) : undefined,
