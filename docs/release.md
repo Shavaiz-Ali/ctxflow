@@ -13,7 +13,7 @@ node scripts/stage-release.ts ./release-stage
 cd release-stage
 npm pack --ignore-scripts
 cd ..
-npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.2.0-beta.2.tgz
+npm install --global --ignore-scripts ./release-stage/getctxflow-cli-0.2.0-beta.3.tgz
 ctxflow --version
 ```
 
@@ -53,9 +53,9 @@ The package validates the executable digest and build manifest before launch. A 
 
 ## Prepare the beta
 
-1. Manually run **CI** on the approved default branch to build, test and attest the native inputs for its exact commit.
-2. Run **Prepare or publish beta** on the same branch with the completed CI run ID, an empty tag and `publish=false`. The workflow verifies all ten attested native inputs and their hashes. It assembles one universal tarball, installs it on all five targets, checks the upgrade from both published baselines and verifies that npm uninstall preserves SQLite. Download `prepared-ctxflow-beta` within 30 days.
-3. After merge approval, repeat both workflows from the resulting `master` commit. Verify the default-branch provenance and confirm the approved candidate SHA-256 against `SHA256SUMS`. [Beta release notes](beta-release-notes.md)
+1. After the approved release-preparation PR merges, confirm post-merge CI passes. Manually run **CI** on the resulting `master` commit to build, test and attest the native inputs. Wait for all eight matrix jobs and the attestation job.
+2. Run **Prepare or publish beta** on the same branch with the completed CI run ID, an empty tag, an empty `approved_sha256`, `publish=false` and `finalize_only=true`. The workflow verifies all ten attested native inputs and their hashes. It assembles one universal tarball, installs it on all five targets, checks the upgrade from both published baselines and verifies that npm uninstall preserves SQLite. Download `prepared-ctxflow-beta` within 30 days.
+3. Verify the version, the five native build manifests and their source commit. Independently hash the prepared tarball and compare it with `SHA256SUMS`. Record both workflow IDs, the commit and the digest for separate maintainer approval before tagging or publishing. [Beta release notes](beta-release-notes.md)
 
 ## Trusted publishing
 
