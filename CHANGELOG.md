@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### 0.2.0-beta.3 candidate
+
 - Add opt-in local ranking via `ctxflow context --ranked` and `ctxflow_retrieve_context`. Include scoped provenance, duplicate grouping, explicit decision replacements, possible conflicts and approximate output budgets.
 
 - Keep edited integration entries recoverable and disabled during incomplete removal. Partial cleanup now exits 1.
